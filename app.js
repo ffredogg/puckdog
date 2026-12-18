@@ -64,6 +64,13 @@ function games() {
   $("results").innerHTML = done.length ? done.slice(0, 20).map(game).join("") : `<p class="empty">Pas de résultat récent.</p>`;
 }
 
+function table() {
+  const t = data.table || [], re = KEYWORDS[team];
+  $("table").innerHTML = t.length ? `<table class="tbl"><thead><tr><th>#</th><th class="l">Équipe</th><th>MJ</th><th>V</th><th>D</th><th>Diff.</th><th>Pts</th></tr></thead><tbody>${t.map(r =>
+    `<tr class="${re && re.test(r.name) ? "me" : ""}"><td>${esc(r.rank)}</td><td class="l">${esc(r.name)}</td><td>${esc(r.gp)}</td><td>${esc(r.w)}</td><td>${esc(r.l)}</td><td>${r.gf - r.ga > 0 ? "+" : ""}${esc(r.gf - r.ga)}</td><td class="p">${esc(r.pts)}</td></tr>`).join("")}</tbody></table>`
+    : `<p class="empty">Classement pas encore disponible.</p>`;
+}
+
 function teams() {
   const nm = names();
   const ids = [...new Set([...Object.keys(data.teams || {}), ...Object.keys(nm)])].filter(id => nm[id] || data.teams[id]);
@@ -72,7 +79,7 @@ function teams() {
 }
 
 function render() {
-  hero(); news(); games(); teams();
+  hero(); news(); games(); table(); teams();
   $("updated").textContent = data.updated ? "Mis à jour " + ago(data.updated) : "Chargement…";
 }
 

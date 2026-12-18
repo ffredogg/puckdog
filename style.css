@@ -38,3 +38,9 @@ nav button{flex:1;background:none;border:0;color:var(--mut);padding:10px 0;font:
 nav button b{display:block;width:20px;height:3px;border-radius:2px;margin:0 auto 8px;background:currentColor;opacity:.5;font-size:0}
 nav button.on{color:var(--ink);font-weight:600}nav button.on b{background:var(--acc);opacity:1}
 .empty{color:var(--mut);text-align:center;padding:24px 0}
+.tbl{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:14px}
+.tbl th{font-size:12px;font-weight:600;color:var(--mut);text-align:center;padding:8px 4px;border-bottom:1px solid var(--line)}
+.tbl td{text-align:center;padding:10px 4px;border-bottom:1px solid var(--line)}
+.tbl .l{text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:150px}
+.tbl .p{font-weight:700}
+.tbl tr.me td{color:var(--acc);font-weight:700}.tbl tr.me td:first-child{box-shadow:inset 3px 0 0 var(--acc)}

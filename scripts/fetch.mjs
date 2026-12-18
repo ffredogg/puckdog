@@ -83,6 +83,14 @@ try {
       at, summary: "", image: /^https:\/\//.test(n.imageUrl || "") ? n.imageUrl : null, source: "National League", lang: "fr" });
   }
 } catch (err) { out.errors.push(String(err.message)); }
+// Classement officiel de la National League.
+try {
+  const r = await fetch("https://www.nationalleague.ch/api/teams?lang=fr-CH", { headers: UA });
+  if (!r.ok) throw new Error(`HTTP ${r.status} for classement`);
+  out.table = (await r.json()).filter(t => t.name && t.rank).sort((a, b) => a.rank - b.rank).map(t => ({
+    rank: t.rank, name: t.name, short: t.shortName, gp: t.gp, w: t.gw, l: t.gl, pts: t.po, gf: t.g, ga: t.ga }));
+  out.tableAt = Date.now();
+} catch (err) { out.errors.push(String(err.message)); out.table = old.table || []; out.tableAt = old.tableAt || null; }
 out.news.sort((a, b) => b.at - a.at);
 out.news = out.news.slice(0, 60);
 
