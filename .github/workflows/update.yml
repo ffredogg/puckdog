@@ -1,25 +1,39 @@
 name: Mettre à jour les données
+# Les tâches programmées de GitHub sont souvent retardées ou sautées. Ce job tourne donc en boucle :
+# il met à jour les données toutes les 10 minutes pendant environ 5 h 30, puis se relance lui-même.
+# Le planning ci-dessous ne sert que de secours, si la chaîne s'arrête.
 on:
   schedule:
-    - cron: "*/15 * * * *"
+    - cron: "7 */2 * * *"
   workflow_dispatch:
 permissions:
   contents: write
+  actions: write
 concurrency:
   group: update-data
   cancel-in-progress: false
 jobs:
   update:
     runs-on: ubuntu-latest
+    timeout-minutes: 350
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 20
-      - run: node scripts/fetch.mjs
-      - name: Enregistrer si les données ont changé
+      - name: Mettre à jour toutes les 10 minutes
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data/data.json
-          git diff --cached --quiet || (git commit -m "Données mises à jour" && git push)
+          for i in $(seq 1 33); do
+            git pull -q --rebase origin main || true
+            node scripts/fetch.mjs || echo "échec du passage $i"
+            git add data/data.json
+            git diff --cached --quiet || (git commit -q -m "Données mises à jour" && (git push -q origin HEAD:main || (git pull -q --rebase origin main && git push -q origin HEAD:main)))
+            [ "$i" -lt 33 ] && sleep 540
+          done
+      - name: Relancer la chaîne
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run update.yml --repo ${{ github.repository }} --ref main

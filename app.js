@@ -88,8 +88,10 @@ function render() {
 }
 
 async function load() {
+  $("refresh").classList.add("busy");
   try { const r = await fetch("data/data.json?t=" + Date.now(), { cache: "no-store" }); if (r.ok) data = await r.json(); }
   catch { /* hors ligne : on garde ce qu'on a */ }
+  $("refresh").classList.remove("busy");
   render();
 }
 
@@ -100,6 +102,12 @@ $("filters").addEventListener("click", e => { const b = e.target.closest("button
   filter = b.dataset.f; document.querySelectorAll("#filters button").forEach(x => x.classList.toggle("on", x === b)); news(); });
 $("teams").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return;
   team = b.dataset.id; try { localStorage.setItem("team", team); } catch {} render(); });
+$("refresh").addEventListener("click", load);
+// Tirer la page vers le bas pour actualiser (l'app installée sur l'iPhone n'a pas ce geste d'elle-même).
+{ let y0 = null; const ptr = $("ptr");
+  addEventListener("touchstart", e => { y0 = scrollY <= 0 ? e.touches[0].clientY : null; }, { passive: true });
+  addEventListener("touchmove", e => { if (y0 !== null) ptr.classList.toggle("on", e.touches[0].clientY - y0 > 70); }, { passive: true });
+  addEventListener("touchend", () => { if (ptr.classList.contains("on")) { ptr.classList.remove("on"); load(); } y0 = null; }); }
 document.addEventListener("visibilitychange", () => { if (!document.hidden) load(); });
 setInterval(load, 5 * 60 * 1000);
 if ("serviceWorker" in navigator) {

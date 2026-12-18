@@ -53,3 +53,9 @@ nav button.on{color:var(--ink);font-weight:600}nav button.on b{background:var(--
 .legend{display:flex;gap:14px;flex-wrap:wrap;margin-top:10px;font-size:12px;color:var(--mut)}
 .legend i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:4px;vertical-align:middle}
 #hero .board{border-left:3px solid #B02A29}
+.refresh{background:none;border:0;color:var(--mut);font:inherit;display:flex;align-items:center;gap:8px;cursor:pointer;min-height:40px;padding:0}
+.refresh b{font-size:20px;color:var(--acc);display:inline-block;line-height:1}
+.refresh.busy b{animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.ptr{height:0;overflow:hidden;text-align:center;font-size:13px;color:var(--mut);transition:height .15s}
+.ptr.on{height:32px;line-height:32px}
