@@ -51,9 +51,9 @@ function hero() {
 
 function news() {
   const re = KEYWORDS[team];
-  const list = data.news.filter(n => filter === "all" || (filter === "team" ? re && re.test(n.title) : n.lang === filter));
-  $("news").innerHTML = list.length ? list.map(n => `<a class="card news ${re && re.test(n.title) ? "mine" : ""}" href="${esc(n.url)}" target="_blank" rel="noopener">
-    <div class="src">${esc(n.source)} · ${esc(ago(n.at))}</div><h3>${esc(n.title)}</h3></a>`).join("") : `<p class="empty">Rien pour l'instant.</p>`;
+  const list = data.news.filter(n => filter === "all" || (filter === "team" ? re && re.test(n.title + " " + (n.fr || "")) : n.lang === filter));
+  $("news").innerHTML = list.length ? list.map(n => `<a class="card news ${re && re.test(n.title + " " + (n.fr || "")) ? "mine" : ""}" href="${esc(n.url)}" target="_blank" rel="noopener">
+    <div class="src">${esc(n.source)} · ${esc(ago(n.at))}${n.fr ? " · traduit de l'" + (n.lang === "de" ? "allemand" : n.lang === "it" ? "italien" : "anglais") : ""}</div><h3>${esc(n.fr || n.title)}</h3></a>`).join("") : `<p class="empty">Rien pour l'instant.</p>`;
 }
 
 function games() {
