@@ -135,5 +135,6 @@ try {
 if (!out.games.length && old.games) out.games = old.games, out.next = old.next || {}, out.last = old.last || {};
 if (!out.news.length && old.news) out.news = old.news;
 
+out.updated = Date.now(); // heure de fin de la récupération
 writeFileSync("data/data.json", JSON.stringify(out));
 console.log(`games=${out.games.length} news=${out.news.length} errors=${out.errors.length}`, out.errors);
