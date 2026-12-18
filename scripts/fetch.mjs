@@ -8,10 +8,19 @@ const TEAMS = { // id TheSportsDB -> code court
   "141408": "AJO", "140972": "AMB", "140968": "SCB", "141130": "BIE", "140974": "HCD", "140976": "FRI",
   "140977": "GSHC", "142471": "KLO", "141409": "LHC", "140973": "LUG", "140969": "SCL",
 };
+// [source, langue, url, nombre max, filtre hockey ?] : les flux « sport » généraux sont filtrés sur le hockey.
 const FEEDS = [
-  ["Swisshabs", "fr", "https://www.swisshabs.ch/fr/rss"],
-  ["SRF", "de", "https://www.srf.ch/sport/bnf/rss/3418"],
+  ["Swisshabs", "fr", "https://www.swisshabs.ch/fr/rss", 30],
+  ["RTS", "fr", "https://www.rts.ch/sport/hockey/?format=rss/news", 20],
+  ["Blick", "fr", "https://www.blick.ch/fr/sport/hockey/rss.xml", 15],
+  ["Le Temps", "fr", "https://www.letemps.ch/sport.rss", 10, true],
+  ["Tribune de Genève", "fr", "https://partner-feeds.publishing.tamedia.ch/rss/tdg/sports", 10, true],
+  ["24 heures", "fr", "https://partner-feeds.publishing.tamedia.ch/rss/24heures/sports", 10, true],
+  ["SRF", "de", "https://www.srf.ch/sport/bnf/rss/3418", 20],
+  ["NZZ", "de", "https://www.nzz.ch/sport/eishockey.rss", 10],
+  ["RSI", "it", "https://www.rsi.ch/sport/hockey/?f=rss", 12],
 ];
+const HOCKEY = /hockey|eishockey|national league|swiss league|\bnhl\b|\blnh\b|servette|gott[ée]ron|lausanne hc|\blhc\b|ajoie|zsc|\bzoug\b|\bzug\b|lugano|ambr[iì]|davos|kloten|langnau|bienne|rapperswil|mondial junior|iihf/i;
 const UA = { "User-Agent": "puckdog/1.0 (+github pages)" };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
@@ -36,14 +45,14 @@ const decode = x => String(x || "").replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1")
 const tag = (item, name) => { const m = item.match(new RegExp(`<${name}(?:\\s[^>]*)?>([\\s\\S]*?)</${name}>`, "i")); return m ? decode(m[1]) : ""; };
 const enclosure = item => (item.match(/<enclosure[^>]*url="([^"]+)"/i) || [])[1] || null;
 
-async function feed([source, lang, url]) {
+async function feed([source, lang, url, max = 30, onlyHockey = false]) {
   const r = await fetch(url, { headers: UA });
   if (!r.ok) throw new Error(`HTTP ${r.status} for ${source}`);
   const xml = await r.text();
-  return (xml.match(/<item[\s>][\s\S]*?<\/item>/gi) || []).slice(0, 30).map(it => ({
+  return (xml.match(/<item[\s>][\s\S]*?<\/item>/gi) || []).slice(0, 60).map(it => ({
     title: tag(it, "title"), url: tag(it, "link"), at: Date.parse(tag(it, "pubDate")),
     summary: tag(it, "description").replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim().slice(0, 280), image: enclosure(it), source, lang,
-  })).filter(n => n.title && /^https:\/\//.test(n.url) && !isNaN(n.at));
+  })).filter(n => n.title && /^https:\/\//.test(n.url) && !isNaN(n.at) && (!onlyHockey || HOCKEY.test(n.title + " " + n.summary))).slice(0, max);
 }
 
 const old = existsSync("data/data.json") ? JSON.parse(readFileSync("data/data.json", "utf8")) : {};
@@ -88,11 +97,13 @@ try {
   const r = await fetch("https://www.nationalleague.ch/api/teams?lang=fr-CH", { headers: UA });
   if (!r.ok) throw new Error(`HTTP ${r.status} for classement`);
   out.table = (await r.json()).filter(t => t.name && t.rank).sort((a, b) => a.rank - b.rank).map(t => ({
-    rank: t.rank, name: t.name, short: t.shortName, gp: t.gp, w: t.gw, l: t.gl, pts: t.po, gf: t.g, ga: t.ga }));
+    rank: t.rank, name: t.name, short: t.shortName, gp: t.gp, w: t.gw, l: t.gl, pts: t.po, gf: t.g, ga: t.ga, streak: Array.isArray(t.streak) ? t.streak.slice(-10) : [] }));
   out.tableAt = Date.now();
 } catch (err) { out.errors.push(String(err.message)); out.table = old.table || []; out.tableAt = old.tableAt || null; }
+// Même article repris par plusieurs journaux (TdG et 24 heures) : on n'en garde qu'un.
+{ const seenT = new Set(); out.news = out.news.filter(n => { const k = n.title.toLowerCase().replace(/\W+/g, ""); if (seenT.has(k)) return false; seenT.add(k); return true; }); }
 out.news.sort((a, b) => b.at - a.at);
-out.news = out.news.slice(0, 60);
+out.news = out.news.slice(0, 100);
 
 // Traduction en français des titres dans une autre langue (API gratuite MyMemory, ~5000 caractères/jour).
 // Les traductions déjà faites sont reprises de l'ancien fichier, pour ne traduire que les nouveaux titres.

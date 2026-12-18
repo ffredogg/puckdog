@@ -41,8 +41,14 @@ nav button.on{color:var(--ink);font-weight:600}nav button.on b{background:var(--
 .tbl{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:14px}
 .tbl th{font-size:12px;font-weight:600;color:var(--mut);text-align:center;padding:8px 4px;border-bottom:1px solid var(--line)}
 .tbl td{text-align:center;padding:10px 4px;border-bottom:1px solid var(--line)}
-.tbl .l{text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:150px}
+.tbl .l{text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:130px}
 .tbl .p{font-weight:700}
 .tbl tr.me td{color:var(--acc);font-weight:700}.tbl tr.me td:first-child{box-shadow:inset 3px 0 0 var(--acc)}
 .news .sum{font-size:14px;line-height:1.4;color:#4A3A3E;margin-top:4px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 .news .more{display:inline-block;font-size:13px;color:var(--acc);font-weight:600;margin-top:6px}
+.tbl .f{white-space:nowrap;text-align:left;padding-left:8px}
+.tbl .f i{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:2px;vertical-align:middle}
+.tbl .f i.w{background:#2F7D5B}.tbl .f i.l{background:#B02A29}
+.tbl .f i.ot{background:none;box-shadow:inset 0 0 0 2px currentColor}.tbl .f i.w.ot{color:#2F7D5B}.tbl .f i.l.ot{color:#B02A29}
+.legend{display:flex;gap:14px;flex-wrap:wrap;margin-top:10px;font-size:12px;color:var(--mut)}
+.legend i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:4px;vertical-align:middle}
