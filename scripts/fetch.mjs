@@ -1,13 +1,7 @@
-// Récupère les matchs (TheSportsDB) et l'actu (flux RSS) et écrit data/data.json.
-// Lancé par GitHub Actions toutes les 15 minutes environ.
-import { writeFileSync, readFileSync, existsSync } from "node:fs";
+// Récupère les matchs et le classement (National League), l'actu (flux RSS) et écrit data/data.json.
+// Lancé par GitHub Actions toutes les 10 minutes environ.
+import { writeFileSync, readFileSync, existsSync, mkdirSync } from "node:fs";
 
-const API = "https://www.thesportsdb.com/api/v1/json/123/";
-const LEAGUE = "4934"; // Swiss National League
-const TEAMS = { // id TheSportsDB -> code court
-  "141408": "AJO", "140972": "AMB", "140968": "SCB", "141130": "BIE", "140974": "HCD", "140976": "FRI",
-  "140977": "GSHC", "142471": "KLO", "141409": "LHC", "140973": "LUG", "140969": "SCL",
-};
 // [source, langue, url, nombre max, filtre hockey ?] : les flux « sport » généraux sont filtrés sur le hockey.
 const FEEDS = [
   ["Swisshabs", "fr", "https://www.swisshabs.ch/fr/rss", 30],
@@ -23,21 +17,6 @@ const FEEDS = [
 const HOCKEY = /hockey|eishockey|national league|swiss league|\bnhl\b|\blnh\b|iihf|mondial junior|\bzsc\b|gott[ée]ron|\bajoie\b|ambr[iì]|scl tigers|\blhc\b|\bgshc\b/i; // pas « Servette » ou « Lugano » seuls : ce sont aussi des clubs de foot
 const UA = { "User-Agent": "puckdog/1.0 (+github pages)" };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-
-async function json(path) {
-  for (let i = 0; i < 3; i++) {
-    const r = await fetch(API + path, { headers: UA });
-    if (r.status === 429) { await sleep(30000); continue; }
-    if (!r.ok) throw new Error(`HTTP ${r.status} for ${path}`);
-    return r.json();
-  }
-  throw new Error("rate limited: " + path);
-}
-const num = v => (v === null || v === undefined || v === "" ? null : +v);
-const stamp = e => { const s = e.strTimestamp || (e.dateEvent ? `${e.dateEvent}T${e.strTime || "00:00:00"}` : ""); return Date.parse(/Z$|[+-]\d\d:?\d\d$/.test(s) ? s : s + "Z"); };
-const game = e => ({ id: String(e.idEvent), home: e.strHomeTeam, away: e.strAwayTeam, homeId: e.idHomeTeam, awayId: e.idAwayTeam,
-  hs: num(e.intHomeScore), as: num(e.intAwayScore), at: stamp(e), status: e.strStatus || "", venue: e.strVenue || "" });
-const ymd = d => d.toISOString().slice(0, 10);
 
 const decode = x => String(x || "").replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1").replace(/<[^>]+>/g, "")
   .replace(/&#x([0-9a-f]+);/gi, (_, h) => String.fromCodePoint(parseInt(h, 16))).replace(/&#(\d+);/g, (_, d) => String.fromCodePoint(+d))
@@ -56,28 +35,61 @@ async function feed([source, lang, url, max = 30, onlyHockey = false]) {
 }
 
 const old = existsSync("data/data.json") ? JSON.parse(readFileSync("data/data.json", "utf8")) : {};
-const out = { updated: Date.now(), teams: TEAMS, games: [], next: {}, last: {}, news: [], errors: [] };
+const out = { updated: Date.now(), teams: {}, games: [], next: {}, last: {}, news: [], errors: [] };
 
-// Matchs de la ligue : avant-hier à après-demain.
-const days = [-3, -2, -1, 0, 1, 2].map(d => ymd(new Date(Date.now() + d * 864e5)));
-const seen = new Map();
-for (const d of days) {
-  try { for (const e of (await json(`eventsday.php?d=${d}&l=${LEAGUE}`)).events || []) seen.set(String(e.idEvent), game(e)); }
-  catch (err) { out.errors.push(String(err.message)); }
-  await sleep(2500);
+// Matchs : calendrier officiel de la National League (API publique, autorisée par son robots.txt).
+const NL = "https://www.nationalleague.ch/api/";
+async function nl(path) {
+  const r = await fetch(NL + path + (path.includes("?") ? "&" : "?") + "lang=fr-CH", { headers: UA });
+  if (!r.ok) throw new Error(`HTTP ${r.status} for ${path}`);
+  return r.json();
 }
-// Prochain et dernier match de chaque équipe.
-for (const id of Object.keys(TEAMS)) {
+const status = g => g.status === "finished" || g.status === "end" ? (g.isShootout ? "AP" : g.isOvertime ? "AOT" : "FT")
+  : g.status === "beforeStartOfPlay" ? "NS" : "LIVE";
+try {
+  const teams = await nl("teams");
+  for (const t of teams) out.teams[t.teamId] = t.shortName;
+  const ids = new Set(Object.keys(out.teams));
+  out.games = (await nl("games")).filter(g => !g.isExhibition && ids.has(g.homeTeamId) && ids.has(g.awayTeamId)).map(g => ({
+    id: String(g.gameId), home: g.homeTeamName, away: g.awayTeamName, homeId: g.homeTeamId, awayId: g.awayTeamId,
+    hs: g.status === "beforeStartOfPlay" ? null : g.homeTeamResult, as: g.status === "beforeStartOfPlay" ? null : g.awayTeamResult,
+    at: Date.parse(g.date), status: status(g), venue: g.arena || "", min: g.showGameTime ? g.gameTime : null,
+  })).filter(g => !isNaN(g.at)).sort((a, b) => a.at - b.at);
+  for (const id of ids) {
+    const mine = out.games.filter(g => g.homeId === id || g.awayId === id);
+    const n = mine.find(g => g.status === "NS" || g.status === "LIVE"), l = mine.filter(g => /FT|AOT|AP/.test(g.status)).pop();
+    if (n) out.next[id] = n.id;
+    if (l) out.last[id] = l.id;
+  }
+} catch (err) { out.errors.push(String(err.message)); }
+
+// Fiche détaillée des matchs récents et en cours : data/games/<id>.json (une fois finie, elle ne change plus).
+mkdirSync("data/games", { recursive: true });
+const clock = s => { s = +s || 0; return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
+const nm = (f, l) => [f, l].filter(Boolean).join(" ");
+for (const g of out.games.filter(g => g.status === "LIVE" || (g.status !== "NS" && Date.now() - g.at < 4 * 864e5))) {
+  const file = `data/games/${g.id}.json`;
+  if (existsSync(file) && JSON.parse(readFileSync(file, "utf8")).final) continue;
   try {
-    const n = ((await json(`eventsnext.php?id=${id}`)).events || []).map(game).sort((a, b) => a.at - b.at)[0];
-    await sleep(2500);
-    const l = ((await json(`eventslast.php?id=${id}`)).results || []).map(game).sort((a, b) => b.at - a.at)[0];
-    await sleep(2500);
-    if (n) { out.next[id] = n.id; seen.set(n.id, seen.get(n.id) || n); }
-    if (l) { out.last[id] = l.id; seen.set(l.id, seen.get(l.id) || l); }
-  } catch (err) { out.errors.push(String(err.message)); }
+    const d = await nl("games/" + g.id), r = d.result || {}, o = d.overview || {};
+    const all = (d.actions || []).flatMap(p => p.actions || []);
+    const per = p => p.overtime ? "Prol." : `${p.third}`;
+    writeFileSync(file, JSON.stringify({
+      id: g.id, final: g.status !== "LIVE", at: g.at,
+      periods: [["1er", r.homeTeamFirstResult, r.awayTeamFirstResult], ["2e", r.homeTeamSecondResult, r.awayTeamSecondResult], ["3e", r.homeTeamThirdResult, r.awayTeamThirdResult],
+        ...(o.isOvertime ? [["Prol.", r.homeTeamOvertimeResult, r.awayTeamOvertimeResult]] : []), ...(o.isShootout ? [["TAB", r.homeTeamShootoutResult, r.awayTeamShootoutResult]] : [])],
+      goals: all.filter(a => a.action === "goal").map(a => ({ p: per(a), t: clock(a.time), home: !!a.homeTeam, who: nm(a.playerFirstName, a.playerLastName),
+        assists: [nm(a.assist1FirstName, a.assist1LastName), nm(a.assist2FirstName, a.assist2LastName)].filter(Boolean), score: `${a.homeTeamResult}–${a.awayTeamResult}`,
+        sit: a.goalSituation && a.goalSituation !== "normal" ? a.goalSituation : "" })),
+      penalties: all.filter(a => a.action === "foul").map(a => ({ p: per(a), t: clock(a.time), home: !!a.homeTeam, who: nm(a.playerFirstName, a.playerLastName), min: a.foulMinutes })),
+      shootout: (d.penalties || []).map(s => ({ home: !!s.homeTeam, who: nm(s.playerFirstName, s.playerLastName), goal: !!s.goal })),
+      shots: { home: [d.teamStatsHome?.sog1, d.teamStatsHome?.sog2, d.teamStatsHome?.sog3, o.isOvertime ? d.teamStatsHome?.sogOt : null].filter(v => v != null),
+               away: [d.teamStatsAway?.sog1, d.teamStatsAway?.sog2, d.teamStatsAway?.sog3, o.isOvertime ? d.teamStatsAway?.sogOt : null].filter(v => v != null) },
+      arena: o.arena || "", spectators: +o.spectators || null, referees: o.referees || [], coaches: [o.homeTeamCoach, o.awayTeamCoach],
+    }));
+    await sleep(300);
+  } catch (err) { out.errors.push("fiche " + g.id + ": " + err.message); }
 }
-out.games = [...seen.values()].filter(g => !isNaN(g.at)).sort((a, b) => a.at - b.at);
 
 for (const f of FEEDS) {
   try { out.news.push(...await feed(f)); } catch (err) { out.errors.push(String(err.message)); }
@@ -97,7 +109,7 @@ try {
   const r = await fetch("https://www.nationalleague.ch/api/teams?lang=fr-CH", { headers: UA });
   if (!r.ok) throw new Error(`HTTP ${r.status} for classement`);
   out.table = (await r.json()).filter(t => t.name && t.rank).sort((a, b) => a.rank - b.rank).map(t => ({
-    rank: t.rank, name: t.name, short: t.shortName, gp: t.gp, w: t.gw, l: t.gl, pts: t.po, gf: t.g, ga: t.ga, streak: Array.isArray(t.streak) ? t.streak.slice(-10) : [] }));
+    rank: t.rank, id: t.teamId, name: t.name, short: t.shortName, gp: t.gp, w: t.gw, l: t.gl, pts: t.po, gf: t.g, ga: t.ga, streak: Array.isArray(t.streak) ? t.streak.slice(-10) : [] }));
   out.tableAt = Date.now();
 } catch (err) { out.errors.push(String(err.message)); out.table = old.table || []; out.tableAt = old.tableAt || null; }
 // Même article repris par plusieurs journaux (TdG et 24 heures) : on n'en garde qu'un.
@@ -132,6 +144,7 @@ try {
 } catch (err) { out.errors.push("traduction: " + err.message); }
 
 // En cas de panne d'une source, garder les anciennes données.
+if (!Object.keys(out.teams).length && old.teams) out.teams = old.teams;
 if (!out.games.length && old.games) out.games = old.games, out.next = old.next || {}, out.last = old.last || {};
 if (!out.news.length && old.news) out.news = old.news;
 

@@ -29,7 +29,7 @@ jobs:
             start=$(date +%s)
             git pull -q --rebase origin main || true
             node scripts/fetch.mjs || echo "échec du passage $i"
-            git add data/data.json
+            git add data
             git diff --cached --quiet || (git commit -q -m "Données mises à jour" && (git push -q origin HEAD:main || (git pull -q --rebase origin main && git push -q origin HEAD:main)))
             left=$(( 600 - ($(date +%s) - start) ))
             if [ "$i" -lt 30 ] && [ "$left" -gt 0 ]; then sleep "$left"; fi

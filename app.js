@@ -3,15 +3,19 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const FINAL = /^(FT|AOT|AET|AP|PEN|AW|AWD)$/, WAIT = /^(NS|TBD|PST|CANC|)$/;
 const EXTRA = { AOT: "ap. prol.", AET: "ap. prol.", AP: "tirs au but", PEN: "tirs au but", PST: "reporté", CANC: "annulé" };
-const KEYWORDS = { // mots qui signalent une équipe dans un titre
-  "140977": /servette|gshc|genf|genève|geneve/i, "140976": /gottéron|gotteron|fribourg|freiburg/i, "141409": /lausanne|\blhc\b/i,
-  "140968": /\bbern\b|\bberne\b|\bscb\b/i, "140974": /davos|\bhcd\b/i, "140973": /lugano/i, "140972": /ambr[iì]/i, "141130": /biel|bienne/i,
-  "142471": /kloten/i, "141408": /ajoie/i, "140969": /tigers|langnau/i,
+const KEYWORDS = { // mots qui signalent une équipe dans un titre (id National League)
+  "103140": /servette|gshc|genf|genève|geneve/i, "103138": /gottéron|gotteron|fribourg|freiburg/i, "103141": /lausanne|\blhc\b/i,
+  "102126": /\bbern\b|\bberne\b|\bscb\b/i, "101151": /davos|\bhcd\b/i, "101150": /lugano/i, "101152": /ambr[iì]/i, "102128": /biel|bienne/i,
+  "101149": /kloten/i, "103144": /ajoie/i, "102127": /tigers|langnau/i, "101139": /\bzsc\b|zurich|zürich/i, "101144": /\bzug\b|\bzoug\b|\bevz\b/i,
+  "101060": /rapperswil|\bscrj\b|lakers/i,
 };
+// Anciens identifiants (TheSportsDB) -> National League, pour garder l'équipe choisie.
+const OLD_IDS = { "140977": "103140", "140976": "103138", "141409": "103141", "140968": "102126", "140974": "101151", "140973": "101150",
+  "140972": "101152", "141130": "102128", "142471": "101149", "141408": "103144", "140969": "102127" };
 let data = { games: [], news: [], teams: {}, next: {}, last: {} }, filter = "all";
-let team = (() => { try { return localStorage.getItem("team") || "140977"; } catch { return "140977"; } })();
+let team = (() => { try { const t = localStorage.getItem("team") || "103140"; return OLD_IDS[t] || t; } catch { return "103140"; } })();
 
-const short = n => String(n || "?").replace(/^(HC|EHC|SC|EV)\s+/, "").replace(/\s+HC$/, "");
+const short = n => String(n || "?").replace(/^(HC|EHC|SC|EV)\s+/, "").replace(/\s+HC$/, "").replace(/^SCRJ Lakers$/, "Rapperswil");
 const isFinal = g => FINAL.test(g.status);
 const isLive = g => !isFinal(g) && !WAIT.test(g.status) && (g.hs !== null || Date.now() >= g.at);
 const score = g => g.hs !== null && g.as !== null ? `${g.hs}–${g.as}` : "–";
@@ -26,7 +30,7 @@ const byId = id => data.games.find(g => g.id === id);
 function game(g) {
   const l = isLive(g), f = isFinal(g);
   const s = l || f ? score(g) : time(g.at), sub = l ? "en cours" : f ? (EXTRA[g.status] || "final") : (EXTRA[g.status] || when(g.at));
-  return `<div class="card game"><div class="t ${g.homeId === team ? "me" : ""}">${esc(short(g.home))}</div>
+  return `<div class="card game" data-game="${esc(g.id)}"><div class="t ${g.homeId === team ? "me" : ""}">${esc(short(g.home))}</div>
     <div class="s ${l ? "live" : ""}">${esc(s)}<small>${esc(sub)}</small></div>
     <div class="t r ${g.awayId === team ? "me" : ""}">${esc(short(g.away))}</div></div>`;
 }
@@ -40,11 +44,11 @@ function hero() {
   const opp = g => short(g.homeId === team ? g.away : g.home);
   const res = g => { if (!g || !isFinal(g) || g.hs === null) return ""; const w = g.homeId === team ? g.hs > g.as : g.as > g.hs; return (w ? "Victoire" : "Défaite") + (EXTRA[g.status] ? " " + EXTRA[g.status] : ""); };
   $("hero").innerHTML = `<div class="board">
-    <div><div class="lbl">${board && isLive(board) ? "En direct" : "Dernier match"} · ${esc(short(nm))}</div>
+    <div class="tap" ${board ? `data-game="${esc(board.id)}"` : ""}><div class="lbl">${board && isLive(board) ? "En direct" : "Dernier match"} · ${esc(short(nm))}</div>
       <div class="score ${board && isLive(board) ? "live" : ""}">${board ? esc(score(board)) : "–"}</div>
       <div class="who">${board ? "vs " + esc(opp(board)) : "Pas encore de résultat"}</div>
       <div class="lbl">${esc(res(board))}</div></div>
-    <div><div class="lbl">Prochain match</div>
+    <div class="tap" ${up ? `data-game="${esc(up.id)}"` : ""}><div class="lbl">Prochain match</div>
       <div class="next">${up ? esc(opp(up)) : "Aucun prévu"}</div>
       <div class="lbl">${up ? `${esc(when(up.at))} · ${esc(time(up.at))} · ${up.homeId === team ? "à domicile" : "à l'extérieur"}` : ""}</div></div></div>`;
 }
@@ -57,7 +61,7 @@ function news() {
 }
 
 function games() {
-  const up = data.games.filter(g => !isFinal(g) && dayDiff(g.at) >= 0).sort((a, b) => (isLive(b) - isLive(a)) || a.at - b.at);
+  const up = data.games.filter(g => !isFinal(g) && dayDiff(g.at) >= 0 && dayDiff(g.at) <= 3).sort((a, b) => (isLive(b) - isLive(a)) || a.at - b.at);
   const done = data.games.filter(isFinal).sort((a, b) => b.at - a.at);
   const sortMine = l => [...l.filter(mine), ...l.filter(g => !mine(g))];
   $("upcoming").innerHTML = up.length ? sortMine(up).map(game).join("") : `<p class="empty">Pas de match prévu ces prochains jours.</p>`;
@@ -71,9 +75,59 @@ const streak = a => (a || []).map(x => { const [c, t] = STREAK[x] || (/W/.test(x
 function table() {
   const t = data.table || [], re = KEYWORDS[team];
   $("table").innerHTML = t.length ? `<table class="tbl"><thead><tr><th>#</th><th class="l">Équipe</th><th>MJ</th><th>Diff.</th><th>Pts</th><th class="f">Forme</th></tr></thead><tbody>${t.map(r =>
-    `<tr class="${re && re.test(r.name) ? "me" : ""}"><td>${esc(r.rank)}</td><td class="l">${esc(r.name)}</td><td>${esc(r.gp)}</td><td>${r.gf - r.ga > 0 ? "+" : ""}${esc(r.gf - r.ga)}</td><td class="p">${esc(r.pts)}</td><td class="f">${streak(r.streak)}</td></tr>`).join("")}</tbody></table>`
+    `<tr class="${r.id === team || (!r.id && re && re.test(r.name)) ? "me" : ""}"><td>${esc(r.rank)}</td><td class="l">${esc(r.name)}</td><td>${esc(r.gp)}</td><td>${r.gf - r.ga > 0 ? "+" : ""}${esc(r.gf - r.ga)}</td><td class="p">${esc(r.pts)}</td><td class="f">${streak(r.streak)}</td></tr>`).join("")}</tbody></table>`
     : `<p class="empty">Classement pas encore disponible.</p>`;
 }
+
+// Page de détail d'un match
+const FINALS = { FT: "Terminé", AOT: "Terminé après prolongation", AP: "Terminé aux tirs au but" };
+async function detail(id) {
+  const g = byId(id); if (!g) return;
+  show("match");
+  const nmH = short(g.home), nmA = short(g.away), l = isLive(g), f = isFinal(g);
+  const row = id => (data.table || []).find(r => r.id === id);
+  const head = `<button class="back" id="back">← Retour</button>
+    <div class="mhead"><div class="mt ${g.homeId === team ? "me" : ""}">${esc(nmH)}<small>domicile</small></div>
+      <div class="ms ${l ? "live" : ""}">${l || f ? esc(score(g)) : esc(time(g.at))}<small>${l ? "En direct" + (g.min ? ` · ${esc(g.min)}e min` : "") : f ? esc(FINALS[g.status] || "Terminé") : esc(when(g.at))}</small></div>
+      <div class="mt r ${g.awayId === team ? "me" : ""}">${esc(nmA)}<small>extérieur</small></div></div>
+    <p class="muted center">${esc(new Intl.DateTimeFormat("fr-CH", { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }).format(g.at))}${g.venue ? " · " + esc(g.venue) : ""}</p>`;
+  const h2h = data.games.filter(x => x.id !== g.id && isFinal(x) && ((x.homeId === g.homeId && x.awayId === g.awayId) || (x.homeId === g.awayId && x.awayId === g.homeId)));
+  const form = r => r ? `<div class="tf">${esc(r.rank)}<sup>e</sup> · ${esc(r.pts)} pts<div class="f">${streak(r.streak)}</div></div>` : "";
+  const preview = `<h2>Au classement</h2><div class="cmp"><div>${form(row(g.homeId))}</div><div class="r">${form(row(g.awayId))}</div></div>
+    <h2>Cette saison entre eux</h2>${h2h.length ? h2h.map(game).join("") : `<p class="empty">Premier match de la saison entre ces deux équipes.</p>`}`;
+  $("match").innerHTML = head + (f || l ? `<p class="empty">Chargement de la fiche…</p>` : preview) + link(g);
+  $("back").onclick = () => history.back();
+  if (!(f || l)) return;
+  let d = null;
+  try { const r = await fetch(`data/games/${encodeURIComponent(id)}.json?t=${Date.now()}`, { cache: "no-store" }); if (r.ok) d = await r.json(); } catch {}
+  if (location.hash !== "#match/" + id) return;
+  const side = x => x ? nmH : nmA;
+  const body = !d ? `<p class="empty">Fiche détaillée pas encore disponible.</p>` + preview : `
+    <table class="tbl per"><thead><tr><th class="l"></th>${d.periods.map(p => `<th>${esc(p[0])}</th>`).join("")}<th>Total</th></tr></thead><tbody>
+      <tr><td class="l">${esc(nmH)}</td>${d.periods.map(p => `<td>${esc(p[1] ?? 0)}</td>`).join("")}<td class="p">${esc(g.hs)}</td></tr>
+      <tr><td class="l">${esc(nmA)}</td>${d.periods.map(p => `<td>${esc(p[2] ?? 0)}</td>`).join("")}<td class="p">${esc(g.as)}</td></tr></tbody></table>
+    <h2>Buts</h2>${d.goals.length ? d.goals.map(x => `<div class="ev ${x.home ? "" : "away"}"><span class="tm">${esc(x.p === "Prol." ? "Prol." : x.p + "e")} · ${esc(x.t)}</span>
+      <span class="who"><b>${esc(x.who)}</b>${x.assists.length ? ` <span class="muted">(${esc(x.assists.join(", "))})</span>` : ""}<small>${esc(side(x.home))}${x.sit ? " · " + esc(SIT[x.sit] || x.sit) : ""}</small></span><span class="sc">${esc(x.score)}</span></div>`).join("") : `<p class="empty">Aucun but.</p>`}
+    ${d.shootout.length ? `<h2>Tirs au but</h2>${d.shootout.map(x => `<div class="ev ${x.home ? "" : "away"}"><span class="tm">${x.goal ? "✓" : "✗"}</span><span class="who">${esc(x.who)}<small>${esc(side(x.home))}</small></span></div>`).join("")}` : ""}
+    ${d.shots.home.length ? `<h2>Tirs cadrés</h2><table class="tbl per"><thead><tr><th class="l"></th>${d.shots.home.map((_, i) => `<th>${i < 3 ? i + 1 + (i ? "e" : "er") : "Prol."}</th>`).join("")}<th>Total</th></tr></thead><tbody>
+      <tr><td class="l">${esc(nmH)}</td>${d.shots.home.map(v => `<td>${esc(v)}</td>`).join("")}<td class="p">${esc(d.shots.home.reduce((a, b) => a + b, 0))}</td></tr>
+      <tr><td class="l">${esc(nmA)}</td>${d.shots.away.map(v => `<td>${esc(v)}</td>`).join("")}<td class="p">${esc(d.shots.away.reduce((a, b) => a + b, 0))}</td></tr></tbody></table>` : ""}
+    ${d.penalties.length ? `<h2>Pénalités</h2>${d.penalties.map(x => `<div class="ev ${x.home ? "" : "away"}"><span class="tm">${esc(x.p === "Prol." ? "Prol." : x.p + "e")} · ${esc(x.t)}</span><span class="who">${esc(x.who || "Équipe")}<small>${esc(side(x.home))}</small></span><span class="sc">${esc(x.min)} min</span></div>`).join("")}` : ""}
+    <h2>Infos</h2><p class="muted">${[d.spectators ? `${d.spectators.toLocaleString("fr-CH")} spectateurs` : "", d.coaches.filter(Boolean).length ? "Entraîneurs : " + d.coaches.filter(Boolean).map(esc).join(" et ") : "", d.referees.length ? "Arbitres : " + d.referees.map(esc).join(", ") : ""].filter(Boolean).join("<br>")}</p>`;
+  $("match").innerHTML = head + body + link(g);
+  $("back").onclick = () => history.back();
+}
+const SIT = { pp1: "en supériorité", pp2: "à 5 contre 3", sh1: "en infériorité", sh2: "à 3 contre 5", en: "cage vide", ps: "penalty", eq: "", gwg: "but décisif" };
+const link = g => `<p class="center" style="margin:22px 0"><a class="more" href="https://www.nationalleague.ch/game/${encodeURIComponent(g.id)}" target="_blank" rel="noopener">Fiche complète sur nationalleague.ch →</a></p>`;
+let lastTab = "actu";
+function show(t) {
+  document.querySelectorAll("section").forEach(x => x.classList.toggle("on", x.id === "tab-" + t));
+  document.querySelectorAll("nav button").forEach(x => x.classList.toggle("on", x.dataset.t === t || (t === "match" && x.dataset.t === lastTab)));
+  scrollTo(0, 0);
+}
+document.addEventListener("click", e => { const el = e.target.closest("[data-game]"); if (!el) return; location.hash = "match/" + el.dataset.game; });
+addEventListener("hashchange", route);
+function route() { const m = location.hash.match(/^#match\/(.+)$/); if (m) detail(decodeURIComponent(m[1])); else show(lastTab); }
 
 function teams() {
   const nm = names();
@@ -93,11 +147,12 @@ async function load() {
   catch { /* hors ligne : on garde ce qu'on a */ }
   $("refresh").classList.remove("busy");
   render();
+  if (location.hash.startsWith("#match/")) route();
 }
 
 $("nav").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return;
   document.querySelectorAll("nav button, section").forEach(x => x.classList.remove("on"));
-  b.classList.add("on"); $("tab-" + b.dataset.t).classList.add("on"); scrollTo(0, 0); });
+  b.classList.add("on"); $("tab-" + b.dataset.t).classList.add("on"); lastTab = b.dataset.t; if (location.hash) history.replaceState(null, "", location.pathname); scrollTo(0, 0); });
 $("filters").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return;
   filter = b.dataset.f; document.querySelectorAll("#filters button").forEach(x => x.classList.toggle("on", x === b)); news(); });
 $("teams").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return;
