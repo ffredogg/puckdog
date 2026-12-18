@@ -44,3 +44,5 @@ nav button.on{color:var(--ink);font-weight:600}nav button.on b{background:var(--
 .tbl .l{text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:150px}
 .tbl .p{font-weight:700}
 .tbl tr.me td{color:var(--acc);font-weight:700}.tbl tr.me td:first-child{box-shadow:inset 3px 0 0 var(--acc)}
+.news .sum{font-size:14px;line-height:1.4;color:#4A3A3E;margin-top:4px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.news .more{display:inline-block;font-size:13px;color:var(--acc);font-weight:600;margin-top:6px}

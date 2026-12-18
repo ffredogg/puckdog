@@ -42,7 +42,7 @@ async function feed([source, lang, url]) {
   const xml = await r.text();
   return (xml.match(/<item[\s>][\s\S]*?<\/item>/gi) || []).slice(0, 30).map(it => ({
     title: tag(it, "title"), url: tag(it, "link"), at: Date.parse(tag(it, "pubDate")),
-    summary: tag(it, "description").slice(0, 280), image: enclosure(it), source, lang,
+    summary: tag(it, "description").replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim().slice(0, 280), image: enclosure(it), source, lang,
   })).filter(n => n.title && /^https:\/\//.test(n.url) && !isNaN(n.at));
 }
 
@@ -96,21 +96,29 @@ out.news = out.news.slice(0, 60);
 
 // Traduction en français des titres dans une autre langue (API gratuite MyMemory, ~5000 caractères/jour).
 // Les traductions déjà faites sont reprises de l'ancien fichier, pour ne traduire que les nouveaux titres.
-const done = new Map((old.news || []).filter(n => n.fr).map(n => [n.url, n.fr]));
+const prev = new Map((old.news || []).map(n => [n.url, n]));
 let budget = 3000; // caractères au plus par passage
-for (const n of out.news) {
-  if (n.lang === "fr") continue;
-  if (done.has(n.url)) { n.fr = done.get(n.url); continue; }
-  if (n.title.length > budget) continue;
-  try {
-    const r = await fetch(`https://api.mymemory.translated.net/get?q=${encodeURIComponent(n.title)}&langpair=${n.lang}|fr`, { headers: UA });
-    const j = await r.json();
-    const t = j?.responseData?.translatedText;
-    if (r.ok && j.responseStatus == 200 && t && !/MYMEMORY WARNING|QUERY LENGTH/i.test(t)) { n.fr = decode(t); budget -= n.title.length; }
-    else { out.errors.push("traduction: " + (j?.responseDetails || r.status)); break; }
-  } catch (err) { out.errors.push("traduction: " + err.message); break; }
-  await sleep(1000);
+async function tr(text, lang) {
+  if (!text || text.length > budget) return null;
+  const r = await fetch(`https://api.mymemory.translated.net/get?q=${encodeURIComponent(text)}&langpair=${lang}|fr`, { headers: UA });
+  const j = await r.json();
+  const t = j?.responseData?.translatedText;
+  if (r.ok && j.responseStatus == 200 && t && !/MYMEMORY WARNING|QUERY LENGTH/i.test(t)) { budget -= text.length; await sleep(1000); return decode(t); }
+  throw new Error(j?.responseDetails || "HTTP " + r.status);
 }
+// D'abord les titres, puis les résumés (les plus récents en premier).
+try {
+  for (const field of [["title", "fr"], ["summary", "frSum"]]) {
+    const [src, dst] = field;
+    for (const n of out.news) {
+      if (n.lang === "fr" || !n[src]) continue;
+      const p = prev.get(n.url);
+      if (p && p[dst]) { n[dst] = p[dst]; continue; }
+      const t = await tr(n[src], n.lang);
+      if (t) n[dst] = t;
+    }
+  }
+} catch (err) { out.errors.push("traduction: " + err.message); }
 
 // En cas de panne d'une source, garder les anciennes données.
 if (!out.games.length && old.games) out.games = old.games, out.next = old.next || {}, out.last = old.last || {};
