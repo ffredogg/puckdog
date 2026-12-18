@@ -18,7 +18,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 async function json(path) {
   for (let i = 0; i < 3; i++) {
     const r = await fetch(API + path, { headers: UA });
-    if (r.status === 429) { await sleep(5000); continue; }
+    if (r.status === 429) { await sleep(30000); continue; }
     if (!r.ok) throw new Error(`HTTP ${r.status} for ${path}`);
     return r.json();
   }
@@ -55,15 +55,15 @@ const seen = new Map();
 for (const d of days) {
   try { for (const e of (await json(`eventsday.php?d=${d}&l=${LEAGUE}`)).events || []) seen.set(String(e.idEvent), game(e)); }
   catch (err) { out.errors.push(String(err.message)); }
-  await sleep(700);
+  await sleep(2500);
 }
 // Prochain et dernier match de chaque équipe.
 for (const id of Object.keys(TEAMS)) {
   try {
     const n = ((await json(`eventsnext.php?id=${id}`)).events || []).map(game).sort((a, b) => a.at - b.at)[0];
-    await sleep(700);
+    await sleep(2500);
     const l = ((await json(`eventslast.php?id=${id}`)).results || []).map(game).sort((a, b) => b.at - a.at)[0];
-    await sleep(700);
+    await sleep(2500);
     if (n) { out.next[id] = n.id; seen.set(n.id, seen.get(n.id) || n); }
     if (l) { out.last[id] = l.id; seen.set(l.id, seen.get(l.id) || l); }
   } catch (err) { out.errors.push(String(err.message)); }

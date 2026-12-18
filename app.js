@@ -32,7 +32,10 @@ function game(g) {
 }
 
 function hero() {
-  const nm = names()[team] || "Mon équipe", nx = byId(data.next[team]), ls = byId(data.last[team]);
+  const nm = names()[team] || "Mon équipe", ours = data.games.filter(mine);
+  // Si l'équipe n'a pas de prochain/dernier match dédié, on le déduit des matchs de la ligue.
+  const nx = byId(data.next[team]) || ours.filter(g => !isFinal(g)).sort((a, b) => a.at - b.at)[0];
+  const ls = byId(data.last[team]) || ours.filter(isFinal).sort((a, b) => b.at - a.at)[0];
   const now = nx && (isLive(nx) || Date.now() >= nx.at) ? nx : null, board = now || ls, up = nx && !now ? nx : null;
   const opp = g => short(g.homeId === team ? g.away : g.home);
   const res = g => { if (!g || !isFinal(g) || g.hs === null) return ""; const w = g.homeId === team ? g.hs > g.as : g.as > g.hs; return (w ? "Victoire" : "Défaite") + (EXTRA[g.status] ? " " + EXTRA[g.status] : ""); };
