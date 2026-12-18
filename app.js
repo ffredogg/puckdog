@@ -61,11 +61,17 @@ function news() {
 }
 
 function games() {
-  const up = data.games.filter(g => !isFinal(g) && dayDiff(g.at) >= 0 && dayDiff(g.at) <= 3).sort((a, b) => (isLive(b) - isLive(a)) || a.at - b.at);
-  const done = data.games.filter(isFinal).sort((a, b) => b.at - a.at);
   const sortMine = l => [...l.filter(mine), ...l.filter(g => !mine(g))];
-  $("upcoming").innerHTML = up.length ? sortMine(up).map(game).join("") : `<p class="empty">Pas de match prévu ces prochains jours.</p>`;
-  $("results").innerHTML = done.length ? done.slice(0, 20).map(game).join("") : `<p class="empty">Pas de résultat récent.</p>`;
+  // Regroupe par jour, avec la date en petit titre.
+  const byDay = (l, newest) => { const m = new Map(); for (const g of l) { const k = when(g.at); (m.get(k) || m.set(k, []).get(k)).push(g); }
+    return [...m].map(([k, gs]) => `<p class="day">${esc(k)}</p>` + sortMine(gs).map(game).join("")).join(""); };
+  const today = data.games.filter(g => dayDiff(g.at) === 0).sort((a, b) => (isLive(b) - isLive(a)) || a.at - b.at);
+  const done = data.games.filter(g => isFinal(g) && dayDiff(g.at) < 0).sort((a, b) => b.at - a.at);
+  const days = [...new Set(done.map(g => when(g.at)))].slice(0, 3);
+  const up = data.games.filter(g => !isFinal(g) && dayDiff(g.at) > 0 && dayDiff(g.at) <= 4).sort((a, b) => a.at - b.at);
+  $("today").innerHTML = today.length ? sortMine(today).map(game).join("") : `<p class="empty">Pas de match aujourd'hui.</p>`;
+  $("results").innerHTML = done.length ? byDay(done.filter(g => days.includes(when(g.at)))) : `<p class="empty">Pas de résultat récent.</p>`;
+  $("upcoming").innerHTML = up.length ? byDay(up) : `<p class="empty">Pas de match prévu ces prochains jours.</p>`;
 }
 
 const STREAK = { W: ["w", "Victoire"], OW: ["w ot", "Victoire ap. prol. ou tirs au but"], SOW: ["w ot", "Victoire aux tirs au but"],
