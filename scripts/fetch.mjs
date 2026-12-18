@@ -20,7 +20,7 @@ const FEEDS = [
   ["NZZ", "de", "https://www.nzz.ch/sport/eishockey.rss", 10],
   ["RSI", "it", "https://www.rsi.ch/sport/hockey/?f=rss", 12],
 ];
-const HOCKEY = /hockey|eishockey|national league|swiss league|\bnhl\b|\blnh\b|servette|gott[ée]ron|lausanne hc|\blhc\b|ajoie|zsc|\bzoug\b|\bzug\b|lugano|ambr[iì]|davos|kloten|langnau|bienne|rapperswil|mondial junior|iihf/i;
+const HOCKEY = /hockey|eishockey|national league|swiss league|\bnhl\b|\blnh\b|iihf|mondial junior|\bzsc\b|gott[ée]ron|\bajoie\b|ambr[iì]|scl tigers|\blhc\b|\bgshc\b/i; // pas « Servette » ou « Lugano » seuls : ce sont aussi des clubs de foot
 const UA = { "User-Agent": "puckdog/1.0 (+github pages)" };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
