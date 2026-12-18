@@ -73,6 +73,16 @@ out.games = [...seen.values()].filter(g => !isNaN(g.at)).sort((a, b) => a.at - b
 for (const f of FEEDS) {
   try { out.news.push(...await feed(f)); } catch (err) { out.errors.push(String(err.message)); }
 }
+// News officielles de la National League (API publique du site, autorisée par son robots.txt).
+try {
+  const r = await fetch("https://www.nationalleague.ch/api/content/news?take=20&lang=fr-CH", { headers: UA });
+  if (!r.ok) throw new Error(`HTTP ${r.status} for National League`);
+  for (const n of await r.json()) {
+    const at = Date.parse(n.date);
+    if (n.title && n.url && !isNaN(at)) out.news.push({ title: decode(n.title), url: "https://www.nationalleague.ch/news/" + encodeURIComponent(n.url),
+      at, summary: "", image: /^https:\/\//.test(n.imageUrl || "") ? n.imageUrl : null, source: "National League", lang: "fr" });
+  }
+} catch (err) { out.errors.push(String(err.message)); }
 out.news.sort((a, b) => b.at - a.at);
 out.news = out.news.slice(0, 60);
 
