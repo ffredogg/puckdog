@@ -102,6 +102,12 @@ $("teams").addEventListener("click", e => { const b = e.target.closest("button")
   team = b.dataset.id; try { localStorage.setItem("team", team); } catch {} render(); });
 document.addEventListener("visibilitychange", () => { if (!document.hidden) load(); });
 setInterval(load, 5 * 60 * 1000);
-if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+if ("serviceWorker" in navigator) {
+  // Quand une nouvelle version du site arrive, on recharge une fois pour l'afficher tout de suite.
+  const hadController = !!navigator.serviceWorker.controller;
+  let reloaded = false;
+  navigator.serviceWorker.addEventListener("controllerchange", () => { if (hadController && !reloaded) { reloaded = true; location.reload(); } });
+  navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then(r => r.update()).catch(() => {});
+}
 load();
 }
