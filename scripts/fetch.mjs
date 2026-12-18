@@ -65,7 +65,7 @@ try {
 
 // Fiche détaillée des matchs récents et en cours : data/games/<id>.json (une fois finie, elle ne change plus).
 mkdirSync("data/games", { recursive: true });
-const clock = s => { s = +s || 0; return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
+const clock = s => { s = String(+s || 0).padStart(3, "0"); return `${+s.slice(0, -2)}:${s.slice(-2)}`; }; // l'API donne « 2630 » pour 26:30
 const nm = (f, l) => [f, l].filter(Boolean).join(" ");
 for (const g of out.games.filter(g => g.status === "LIVE" || (g.status !== "NS" && Date.now() - g.at < 4 * 864e5))) {
   const file = `data/games/${g.id}.json`;
