@@ -117,7 +117,7 @@ async function detail(id) {
   $("match").innerHTML = head + body + link(g);
   $("back").onclick = () => history.back();
 }
-const SIT = { pp1: "en supériorité", pp2: "à 5 contre 3", sh1: "en infériorité", sh2: "à 3 contre 5", en: "cage vide", ps: "penalty", eq: "", gwg: "but décisif" };
+const SIT = { powerplay: "en supériorité", shorthanded: "en infériorité", emptynet: "cage vide", emptyNet: "cage vide", penaltyshot: "penalty", penaltyShot: "penalty", pp1: "en supériorité", pp2: "à 5 contre 3", sh1: "en infériorité", sh2: "à 3 contre 5", en: "cage vide", ps: "penalty", eq: "", gwg: "but décisif" };
 const link = g => `<p class="center" style="margin:22px 0"><a class="more" href="https://www.nationalleague.ch/game/${encodeURIComponent(g.id)}" target="_blank" rel="noopener">Fiche complète sur nationalleague.ch →</a></p>`;
 let lastTab = "actu";
 function show(t) {
