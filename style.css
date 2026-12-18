@@ -1,4 +1,4 @@
-:root{--bg:#F2EDE6;--well:#B7C7D9;--line:#D9D0C4;--ink:#3B0F1A;--mut:#55708E;--acc:#66172E;--live:#B02A29;--wlbl:#2E4560;--sum:#4A3A3E;--win:#2F7D5B;--loss:#B02A29;--nav:#F2EDE6F2;--on-acc:#F2EDE6;--score:var(--acc);--logo:var(--acc);--font:"Libre Franklin";color-scheme:light}
+:root{--bg:#113047;--well:#183B55;--line:#26496A;--ink:#FBF0D8;--mut:#9DB6CB;--acc:#739AB9;--live:#FF7A70;--wlbl:#9DB6CB;--sum:#C9D6E2;--win:#4FB286;--loss:#E0524F;--nav:#0E293DF2;--on-acc:#113047;--score:#FBF0D8;--logo:#739AB9;--font:"DM Sans";color-scheme:dark}
 *{box-sizing:border-box;margin:0;padding:0;min-width:0}
 body{font:16px/1.45 var(--font),-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:var(--bg);color:var(--ink);max-width:640px;margin:0 auto;
   padding:env(safe-area-inset-top) 0 calc(76px + env(safe-area-inset-bottom));overflow-x:clip}
@@ -52,3 +52,4 @@ nav button.on{color:var(--ink);font-weight:600}nav button.on b{background:var(--
 .tbl .f i.ot{background:none;box-shadow:inset 0 0 0 2px currentColor}.tbl .f i.w.ot{color:var(--win)}.tbl .f i.l.ot{color:var(--loss)}
 .legend{display:flex;gap:14px;flex-wrap:wrap;margin-top:10px;font-size:12px;color:var(--mut)}
 .legend i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:4px;vertical-align:middle}
+#hero .board{border-left:3px solid #B02A29}
