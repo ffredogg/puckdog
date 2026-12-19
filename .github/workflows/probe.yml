@@ -1,0 +1,8 @@
+name: Sonde logos (temporaire)
+on: workflow_dispatch
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          for u in https://www.nationalleague.ch/api/teams/103140/logo https://www.nationalleague.ch/media/sfvci2y5/sih_national_league_rgb.png; do curl -s -o /dev/null -w "%{http_code} %{content_type} %{size_download} $u\n" "$u"; done
