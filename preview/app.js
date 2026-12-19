@@ -26,6 +26,8 @@ const ago = at => { const m = Math.max(1, Math.round((Date.now() - at) / 6e4)); 
 const names = () => { const m = {}; for (const g of data.games) { if (g.homeId) m[g.homeId] = g.home; if (g.awayId) m[g.awayId] = g.away; } return m; };
 const LOGO = id => `https://www.nationalleague.ch/api/teams/${encodeURIComponent(id)}/logo`;
 const NL_LOGO = "https://www.nationalleague.ch/media/sfvci2y5/sih_national_league_rgb.png";
+const NHL = '<img class="lg th-dark" src="https://assets.nhle.com/logos/nhl/svg/NHL_light.svg" alt="NHL" loading="lazy" onerror="this.remove()"><img class="lg th-light" src="https://assets.nhle.com/logos/nhl/svg/NHL_dark.svg" alt="NHL" loading="lazy" onerror="this.remove()">';
+const SUI = '<svg class="sui" viewBox="0 0 32 32" aria-label="Suisse"><rect width="32" height="32" rx="4" fill="#DA291C"/><path d="M13 6h6v7h7v6h-7v7h-6v-7H6v-6h7z" fill="#fff"/></svg>';
 const logo = (id, cls = "") => id ? `<img class="lg ${cls}" src="${LOGO(id)}" alt="" loading="lazy" onerror="this.style.visibility='hidden'">` : "";
 const mine = g => g.homeId === team || g.awayId === team;
 const byId = id => data.games.find(g => g.id === id);
@@ -72,8 +74,27 @@ function clusters(list) {
     items.sort((a, b) => b.at - a.at);
     const sum = n => n.frSum || (n.lang === "fr" ? n.summary : "");
     const rep = items.find(n => n.lang === "fr" && sum(n)) || items.find(sum) || items[0];
-    return { items, rep, at: items[0].at, summary: sum(rep) || items.map(sum).find(Boolean) || "" };
+    return { items, rep, at: items[0].at, summary: compile(items, rep) };
   }).sort((a, b) => b.at - a.at);
+}
+// Résumé compilé : les phrases utiles de chaque source, sans répétition, en commençant par la source principale.
+function compile(items, rep) {
+  const sum = n => n.frSum || (n.lang === "fr" ? n.summary : "");
+  const order = [rep, ...items.filter(n => n !== rep)];
+  const kept = [], seen = [];
+  for (const n of order) {
+    const sents = String(sum(n) || "").replace(/\s+/g, " ").split(/(?<=[.!?])\s+(?=[A-ZÀ-Ý«"])/);
+    for (let x of sents) {
+      x = x.trim(); if (x.length < 25) continue;
+      if (/…$|\.\.\.$/.test(x)) { if (kept.length) continue; x = x.replace(/\s*(…|\.\.\.)$/, "…"); }
+      const t = new Set(norm(x).split(/[^a-z0-9]+/).filter(w => w.length >= 4));
+      if (seen.some(o => { let c = 0; for (const w of t) if (o.has(w)) c++; return c / Math.max(1, Math.min(t.size, o.size)) > 0.6; })) continue;
+      kept.push(x); seen.push(t);
+      if (kept.length >= 4) break;
+    }
+    if (kept.length >= 4) break;
+  }
+  return kept.join(" ");
 }
 const LANG = { de: "allemand", it: "italien", en: "anglais" };
 let openIds = new Set();
@@ -81,9 +102,9 @@ function badges(c) {
   const txt = c.items.map(n => n.title + " " + (n.fr || "") + " " + (n.summary || "")).join(" ");
   const ids = Object.keys(KEYWORDS).filter(id => KEYWORDS[id].test(txt)).slice(0, 3);
   if (ids.length) return ids.map(id => logo(id)).join("");
-  if (/\bnhl\b|\blnh\b/i.test(txt)) return `<span class="bdg">NHL</span>`;
-  if (/iihf|mondial|championnat du monde|\bnati\b|équipe de suisse|weltmeister|u20|m20/i.test(txt)) return `<span class="bdg">SUI</span>`;
-  return `<img class="lg" src="${NL_LOGO}" alt="" loading="lazy" onerror="this.style.display='none'">`;
+  if (/\bnhl\b|\blnh\b/i.test(txt)) return NHL;
+  if (/iihf|mondial|championnat du monde|\bnati\b|équipe de suisse|weltmeister|\bu20\b|\bm20\b|spengler/i.test(txt)) return SUI;
+  return `<img class="lg wide" src="${NL_LOGO}" alt="National League" loading="lazy" onerror="this.style.display='none'">`;
 }
 function news() {
   const re = KEYWORDS[team];
@@ -228,7 +249,7 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden) load
 setInterval(load, 5 * 60 * 1000);
 // Aperçu : choix de la palette (gardé en mémoire).
 { const set = th => { document.documentElement.dataset.th = th; document.querySelectorAll("#pv button").forEach(b => b.classList.toggle("on", b.dataset.th === th)); try { localStorage.setItem("pvTheme", th); } catch {} };
-  let th = "glace"; try { th = localStorage.getItem("pvTheme") || th; } catch {}
+  let th = "arena"; try { th = localStorage.getItem("pvTheme") || th; } catch {}
   set(th); $("pv").addEventListener("click", e => { const b = e.target.closest("button"); if (b) set(b.dataset.th); }); }
 load();
 }
