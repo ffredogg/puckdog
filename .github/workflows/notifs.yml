@@ -3,7 +3,7 @@ name: Déployer les alertes de but
 # Il faut le secret CLOUDFLARE_API_TOKEN (Settings > Secrets and variables > Actions).
 on:
   push:
-    branches: [main, claude/project-thread-woz2a7]
+    branches: [main]
     paths: ["notifs/**", ".github/workflows/notifs.yml"]
   workflow_dispatch:
 permissions:
