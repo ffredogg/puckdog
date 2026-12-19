@@ -35,7 +35,8 @@ export class Hub extends DurableObject {
       if (url.pathname === "/subscribe") {
         if (!sub.keys?.p256dh || !sub.keys?.auth) return json({ error: "clés manquantes" }, 400);
         const teams = body.teams === "all" ? "all" : (Array.isArray(body.teams) ? body.teams.map(String).slice(0, 20) : []);
-        subs[ep] = { sub: { endpoint: ep, keys: { p256dh: sub.keys.p256dh, auth: sub.keys.auth } }, teams, at: Date.now() };
+        const news = ["team", "all"].includes(body.news) ? body.news : "off"; // alertes d'actu : aucune, mon équipe ou toutes
+        subs[ep] = { sub: { endpoint: ep, keys: { p256dh: sub.keys.p256dh, auth: sub.keys.auth } }, teams, news, at: Date.now() };
         await s.put("subs", subs);
         return json({ ok: true });
       }
@@ -68,7 +69,8 @@ export class Hub extends DurableObject {
     try {
       const r = await fetch(SITE + "/data/live.json?t=" + now, { headers: UA, cf: { cacheTtl: 0 } });
       if (!r.ok) throw new Error("live.json HTTP " + r.status);
-      const { games = [] } = await r.json();
+      const { games = [], news = [] } = await r.json();
+      await this.newsTick(news, now);
       // Matchs en cours : commencés (ou sur le point de l'être) et pas encore marqués comme terminés.
       const live = games.filter(g => g.at - 5 * 6e4 <= now && now <= g.at + 4 * 36e5 && !/^(FT|AOT|AP)$/.test(g.status));
       const seen = (await s.get("seen")) || {};
@@ -89,6 +91,30 @@ export class Hub extends DurableObject {
       if (changed) await s.put("seen", seen);
       await s.delete("lastError");
     } catch (e) { await s.put("lastError", { at: now, msg: String(e.message || e) }); }
+  }
+
+  // Nouvelles actus : comparées aux liens déjà vus. Au premier passage, on note tout sans alerter.
+  async newsTick(news, now) {
+    if (!news.length) return;
+    const s = this.ctx.storage, seen = await s.get("newsSeen");
+    const fresh = seen ? news.filter(n => !seen.includes(n.url) && now - n.at < 6 * 36e5) : [];
+    if (seen && !fresh.length) return;
+    await s.put("newsSeen", [...new Set([...news.map(n => n.url), ...(seen || [])])].slice(0, 200));
+    if (!fresh.length) return;
+    const subs = (await s.get("subs")) || {};
+    let dirty = false;
+    for (const [ep, one] of Object.entries(subs)) {
+      if (!one.news || one.news === "off") continue;
+      const team = one.teams === "all" ? null : one.teams;
+      const mine = one.news === "all" || !team ? fresh : fresh.filter(n => team.some(t => KEYWORDS[t]?.test(n.title)));
+      if (!mine.length) continue;
+      const msgs = mine.length <= 3 ? mine.map(n => ({ title: "📰 " + n.source, body: n.title, url: n.url, tag: "news-" + n.url.slice(-60) }))
+        : [{ title: `📰 ${mine.length} nouvelles actus`, body: mine.slice(0, 3).map(n => "• " + n.title).join("\n"), url: "./", tag: "news-" + now }];
+      for (const m of msgs) {
+        try { const r = await this.push(one.sub, m); if (r.status === 404 || r.status === 410) { delete subs[ep]; dirty = true; break; } } catch {}
+      }
+    }
+    if (dirty) await s.put("subs", subs);
   }
 
   async notify(g, a) {
@@ -115,6 +141,13 @@ export class Hub extends DurableObject {
   }
 }
 
+// Mots qui signalent une équipe dans un titre (mêmes que dans app.js).
+const KEYWORDS = {
+  "103140": /servette|gshc|genf|genève|geneve/i, "103138": /gottéron|gotteron|fribourg|freiburg/i, "103141": /lausanne|\blhc\b/i,
+  "102126": /\bbern\b|\bberne\b|\bscb\b/i, "101151": /davos|\bhcd\b/i, "101150": /lugano/i, "101152": /ambr[iì]/i, "102128": /biel|bienne/i,
+  "101149": /kloten/i, "103144": /ajoie/i, "102127": /tigers|langnau/i, "101139": /\bzsc\b|zurich|zürich/i, "101144": /\bzug\b|\bzoug\b|\bevz\b/i,
+  "101060": /rapperswil|\bscrj\b|lakers/i,
+};
 const key = a => `${a.per}-${a.time}-${a.homeTeam ? "h" : "a"}`;
 const clock = s => { s = String(+s || 0).padStart(3, "0"); return `${+s.slice(0, -2)}:${s.slice(-2)}`; }; // « 2630 » = 26:30
 const short = n => String(n || "?").replace(/^(HC|EHC|SC|EV)\s+/, "").replace(/\s+HC$/, "").replace(/^SCRJ Lakers$/, "Rapperswil");

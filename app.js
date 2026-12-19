@@ -341,20 +341,24 @@ const alerts = (() => {
   const API = "https://puckdog-notifs.ffredogg.workers.dev";
   const box = $("alerts"), ios = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
   const standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone;
-  let mode = (() => { try { return localStorage.getItem("alerts") || "team"; } catch { return "team"; } })(), sub = null, msg = "", busy = false;
+  const get = (k, d) => { try { return localStorage.getItem(k) || d; } catch { return d; } };
+  let mode = get("alerts", "team"), newsMode = get("alertsNews", "team"), sub = null, msg = "", busy = false;
   const ok = "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
   const teamName = () => short(names()[team] || data.teams[team] || "mon équipe");
   const post = (path, body) => fetch(API + path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
     .then(r => r.json().then(j => { if (!r.ok) throw new Error(j.error || "erreur " + r.status); return j; }));
-  const save = () => post("/subscribe", { sub: sub.toJSON(), teams: mode === "all" ? "all" : [team] });
+  const save = () => post("/subscribe", { sub: sub.toJSON(), teams: mode === "all" ? "all" : [team], news: newsMode });
   function draw() {
     if (!box) return;
     if (!ok) { box.innerHTML = `<p class="muted">${ios && !standalone
       ? "Pour recevoir une notification à chaque but, ajoute d'abord PuckDog à l'écran d'accueil (bouton Partager, puis « Sur l'écran d'accueil »), puis ouvre l'app depuis son icône."
       : "Cet appareil ne permet pas les notifications (sur iPhone : iOS 16.4 ou plus récent, app ouverte depuis l'écran d'accueil)."}</p>`; return; }
     if (Notification.permission === "denied") { box.innerHTML = `<p class="muted">Les notifications sont bloquées. Autorise-les dans Réglages, Notifications, PuckDog.</p>`; return; }
-    box.innerHTML = `<p class="muted">${sub ? "Activées. Tu reçois une notification à chaque but de :" : "Reçois une notification à chaque but, en 1 à 2 minutes. Pour :"}</p>
+    box.innerHTML = `<p class="muted">${sub ? "Activées. Tu reçois une notification :" : "Reçois une notification à chaque but (en 1 à 2 minutes) et à chaque nouvelle actu."}</p>
+      <p class="lbl">Buts</p>
       <div class="teams"><button data-m="team" class="${mode === "team" ? "on" : ""}">${esc(teamName())}</button><button data-m="all" class="${mode === "all" ? "on" : ""}">Tous les matchs</button></div>
+      <p class="lbl">Nouvelles actus</p>
+      <div class="teams three">${[["off", "Aucune"], ["team", "Mon équipe"], ["all", "Toutes"]].map(([k, t]) => `<button data-n="${k}" class="${newsMode === k ? "on" : ""}">${esc(t)}</button>`).join("")}</div>
       <div class="act">${sub ? `<button data-a="test" class="ghost" ${busy ? "disabled" : ""}>Tester</button><button data-a="off" class="ghost" ${busy ? "disabled" : ""}>Désactiver</button>`
         : `<button data-a="on" ${busy ? "disabled" : ""}>Activer les alertes</button>`}</div>${msg ? `<p class="muted msg">${esc(msg)}</p>` : ""}`;
   }
@@ -373,13 +377,14 @@ const alerts = (() => {
     busy = false; draw();
   }
   box?.addEventListener("click", async e => {
-    const m = e.target.closest("[data-m]"), b = e.target.closest("[data-a]");
+    const m = e.target.closest("[data-m]"), b = e.target.closest("[data-a]"), n = e.target.closest("[data-n]");
+    if (n && n.dataset.n !== newsMode) { newsMode = n.dataset.n; try { localStorage.setItem("alertsNews", newsMode); } catch {} if (sub) save().catch(() => {}); draw(); }
     if (m && m.dataset.m !== mode) { mode = m.dataset.m; try { localStorage.setItem("alerts", mode); } catch {} if (sub) save().catch(() => {}); draw(); }
     if (b && !busy) act(b.dataset.a);
   });
   if (ok) navigator.serviceWorker.ready.then(r => r.pushManager.getSubscription()).then(s => { sub = s; if (s) save().catch(() => {}); draw(); });
   draw();
-  return { draw, teamChanged() { if (sub && mode === "team") save().catch(() => {}); draw(); } };
+  return { draw, teamChanged() { if (sub && (mode === "team" || newsMode === "team")) save().catch(() => {}); draw(); } };
 })();
 load();
 }
