@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>PuckDog – aperçu v3</title>
+<title>PuckDog – aperçu v4</title>
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#0B1320">
 <link rel="icon" type="image/svg+xml" href="../icons/icon.svg">
@@ -12,12 +12,10 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<div class="pv" id="pv">Aperçu :
-  <button data-th="glace">B1 Glace</button><button data-th="rouge">B2 Rouge</button><button data-th="vert">B3 Vert</button><button data-th="or">B4 Or</button><button data-th="clairbleu">L1 Clair bleu</button><button data-th="clairrouge">L2 Clair rouge</button><button data-th="telegraphe">T Télégraphe</button><button data-th="marine">Actuel</button>
-</div>
 <header>
-  <h1>Puck<span>Dog</span></h1>
+  <h1><a href="./" id="home" aria-label="Accueil">Puck<span>Dog</span></a></h1>
   <button id="refresh" class="refresh" aria-label="Actualiser"><span id="updated" class="muted"></span><b>↻</b></button>
+  <button id="mode" class="mode" aria-label="Thème clair ou sombre"></button>
   <button id="burger" class="burger" aria-label="Menu"><i></i><i></i><i></i></button>
 </header>
 <div id="ticker" class="ticker"></div>
@@ -33,13 +31,6 @@
 <div id="ptr" class="ptr">Relâche pour actualiser</div>
 <main>
   <section id="tab-actu" class="on">
-    <div id="hero"></div>
-    <div class="filters" id="filters">
-      <button data-f="all" class="on">Tout</button>
-      <button data-f="fr">Presse romande</button>
-      <button data-f="de">Presse alémanique</button>
-      <button data-f="it">Presse tessinoise</button>
-    </div>
     <div class="teamf" data-tf></div>
     <div id="news"></div>
   </section>

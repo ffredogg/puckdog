@@ -40,23 +40,6 @@ function game(g) {
     <div class="t r ${g.awayId === team ? "me" : ""}"><span>${esc(short(g.away))}</span>${logo(g.awayId)}</div></div>`;
 }
 
-function hero() {
-  const nm = names()[team] || "Mon équipe", ours = data.games.filter(mine);
-  // Si l'équipe n'a pas de prochain/dernier match dédié, on le déduit des matchs de la ligue.
-  const nx = byId(data.next[team]) || ours.filter(g => !isFinal(g)).sort((a, b) => a.at - b.at)[0];
-  const ls = byId(data.last[team]) || ours.filter(isFinal).sort((a, b) => b.at - a.at)[0];
-  const now = nx && (isLive(nx) || Date.now() >= nx.at) ? nx : null, board = now || ls, up = nx && !now ? nx : null;
-  const opp = g => short(g.homeId === team ? g.away : g.home);
-  const res = g => { if (!g || !isFinal(g) || g.hs === null) return ""; const w = g.homeId === team ? g.hs > g.as : g.as > g.hs; return (w ? "Victoire" : "Défaite") + (EXTRA[g.status] ? " " + EXTRA[g.status] : ""); };
-  $("hero").innerHTML = `<div class="board">
-    <div class="tap" ${board ? `data-game="${esc(board.id)}"` : ""}><div class="lbl">${board && isLive(board) ? "En direct" : "Dernier match"} · ${esc(short(nm))}</div>
-      <div class="score ${board && isLive(board) ? "live" : ""}">${board ? esc(score(board)) : "–"}</div>
-      <div class="who">${board ? "vs " + esc(opp(board)) : "Pas encore de résultat"}</div>
-      <div class="lbl">${esc(res(board))}</div></div>
-    <div class="tap" ${up ? `data-game="${esc(up.id)}"` : ""}><div class="lbl">Prochain match</div>
-      <div class="next">${up ? esc(opp(up)) : "Aucun prévu"}</div>
-      <div class="lbl">${up ? `${esc(when(up.at))} · ${esc(time(up.at))} · ${up.homeId === team ? "à domicile" : "à l'extérieur"}` : ""}</div></div></div>`;
-}
 
 // Regroupe les news qui parlent du même sujet (mots en commun dans les titres, publiées à moins de 48 h d'écart).
 const STOP = new Set("avec sans contre apres avant pour dans plus cette leur leurs elle elles sont etre fait face lors entre vers chez tout tous tres mais nous vous match matchs saison hockey glace national league swiss suisse premier premiere nouveau nouvelle deux trois soir jour annee depuis encore toujours selon aussi comme quand dont ainsi apres".split(" "));
@@ -133,15 +116,21 @@ document.addEventListener("click", e => { const b = e.target.closest("button[dat
 document.addEventListener("click", e => { const h = e.target.closest(".news .nh"); if (!h) return; const a = h.closest(".news"), k = a.dataset.key;
   a.classList.toggle("open"); const u = new DOMParser().parseFromString(k, "text/html").documentElement.textContent; a.classList.contains("open") ? openIds.add(u) : openIds.delete(u); });
 
-// Bandeau fin : dernière journée jouée, matchs du jour, puis prochaine journée.
+// Bandeau fin : d'abord mon équipe (prochain match, puis dernier résultat), puis la dernière journée, le jour même et la prochaine journée.
 function ticker() {
+  const pill = (g, extra = "") => { const l = isLive(g), f = isFinal(g);
+    return `<button class="ti ${mine(g) ? "me" : ""}" data-game="${esc(g.id)}">${logo(g.homeId)}<b class="${l ? "live" : ""}">${l || f ? esc(score(g)) : esc(time(g.at))}</b>${logo(g.awayId)}${extra}</button>`; };
+  const ours = data.games.filter(mine);
+  const nx = byId(data.next[team]) || ours.filter(g => !isFinal(g)).sort((a, b) => a.at - b.at)[0];
+  const ls = byId(data.last[team]) || ours.filter(isFinal).sort((a, b) => b.at - a.at)[0];
+  const head = [];
+  if (nx) head.push(`<span class="td me">${isLive(nx) ? "En direct" : esc(when(nx.at))}</span>` + pill(nx));
+  if (ls && ls !== nx) head.push(`<span class="td me">Dernier</span>` + pill(ls));
   const fin = data.games.filter(g => isFinal(g) && dayDiff(g.at) < 0), lastDay = fin.length ? when(fin[fin.length - 1].at) : null;
   const nextUp = data.games.find(g => !isFinal(g) && dayDiff(g.at) > 0), nextDay = nextUp ? when(nextUp.at) : null;
-  const pick = data.games.filter(g => dayDiff(g.at) === 0 || (lastDay && when(g.at) === lastDay && isFinal(g)) || (nextDay && when(g.at) === nextDay)).sort((a, b) => a.at - b.at);
+  const pick = data.games.filter(g => g !== nx && g !== ls && (dayDiff(g.at) === 0 || (lastDay && when(g.at) === lastDay && isFinal(g)) || (nextDay && when(g.at) === nextDay))).sort((a, b) => a.at - b.at);
   let day = "";
-  $("ticker").innerHTML = pick.map(g => { const l = isLive(g), f = isFinal(g), d = when(g.at), lab = d !== day ? `<span class="td">${esc(d)}</span>` : ""; day = d;
-    return `${lab}<button class="ti ${mine(g) ? "me" : ""}" data-game="${esc(g.id)}">${logo(g.homeId)}<b class="${l ? "live" : ""}">${l || f ? esc(score(g)) : esc(time(g.at))}</b>${logo(g.awayId)}</button>`; }).join("");
-  const me = $("ticker").querySelector(".ti.me"); if (me && !ticker.done) { ticker.done = true; me.scrollIntoView({ inline: "center", block: "nearest" }); scrollTo(0, 0); }
+  $("ticker").innerHTML = head.join("") + (head.length ? `<span class="sep"></span>` : "") + pick.map(g => { const d = when(g.at), lab = d !== day ? `<span class="td">${esc(d)}</span>` : ""; day = d; return lab + pill(g); }).join("");
 }
 
 function games() {
@@ -277,7 +266,7 @@ function teams() {
 }
 
 function render() {
-  hero(); ticker(); teamFilter(); news(); games(); table(); teams();
+  ticker(); teamFilter(); news(); games(); table(); teams();
   $("updated").textContent = data.updated ? "Mis à jour " + ago(data.updated) : "Chargement…";
 }
 
@@ -296,8 +285,6 @@ $("scrim").addEventListener("click", () => drawer(false));
 $("nav").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; drawer(false);
   document.querySelectorAll("#nav button, section").forEach(x => x.classList.remove("on"));
   b.classList.add("on"); $("tab-" + b.dataset.t).classList.add("on"); lastTab = b.dataset.t; if (location.hash) history.replaceState(null, "", location.pathname); scrollTo(0, 0); });
-$("filters").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return;
-  filter = b.dataset.f; document.querySelectorAll("#filters button").forEach(x => x.classList.toggle("on", x === b)); news(); });
 $("teams").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return;
   team = b.dataset.id; try { localStorage.setItem("team", team); } catch {} render(); });
 $("refresh").addEventListener("click", load);
@@ -308,9 +295,18 @@ $("refresh").addEventListener("click", load);
   addEventListener("touchend", () => { if (ptr.classList.contains("on")) { ptr.classList.remove("on"); load(); } y0 = null; }); }
 document.addEventListener("visibilitychange", () => { if (!document.hidden) load(); });
 setInterval(load, 5 * 60 * 1000);
-// Aperçu : choix de la palette (gardé en mémoire).
-{ const set = th => { document.documentElement.dataset.th = th; document.querySelectorAll("#pv button").forEach(b => b.classList.toggle("on", b.dataset.th === th)); try { localStorage.setItem("pvTheme", th); } catch {} };
-  let th = "glace"; try { const v = localStorage.getItem("pvTheme"); if (v && document.querySelector(`#pv [data-th="${v}"]`)) th = v; } catch {}
-  set(th); $("pv").addEventListener("click", e => { const b = e.target.closest("button"); if (b) set(b.dataset.th); }); }
+// Thème Or sombre ou clair : suit l'iPhone, ou le choix fait avec le bouton lune/soleil (gardé en mémoire).
+{ const MOON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>';
+  const SUN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>';
+  const set = (dark, save) => { document.documentElement.dataset.th = dark ? "or" : "orclair"; $("mode").innerHTML = dark ? SUN : MOON;
+    $("mode").setAttribute("aria-label", dark ? "Passer en thème clair" : "Passer en thème sombre");
+    document.querySelector('meta[name=theme-color]').content = dark ? "#15171B" : "#FFFFFF"; if (save) try { localStorage.setItem("mode", dark ? "dark" : "light"); } catch {} };
+  let m = null; try { m = localStorage.getItem("mode"); } catch {}
+  set(m ? m === "dark" : !matchMedia("(prefers-color-scheme: light)").matches);
+  $("mode").addEventListener("click", () => set(document.documentElement.dataset.th !== "or", true)); }
+// Toucher PuckDog ramène à l'accueil (Actu, haut de page, sans filtre).
+$("home").addEventListener("click", e => { e.preventDefault(); drawer(false); tf = null; lastTab = "actu";
+  document.querySelectorAll("#nav button").forEach(x => x.classList.toggle("on", x.dataset.t === "actu"));
+  if (location.hash) history.replaceState(null, "", location.pathname); show("actu"); teamFilter(); news(); games(); });
 load();
 }
