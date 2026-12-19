@@ -3,22 +3,22 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>PuckDog – aperçu v2</title>
+<title>PuckDog – aperçu v3</title>
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#0B1320">
 <link rel="icon" type="image/svg+xml" href="../icons/icon.svg">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Barlow+Condensed:wght@500;600&family=Barlow:wght@500;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Barlow+Condensed:wght@500;600&family=Barlow:wght@500;600&family=Playfair+Display:ital,wght@0,700;0,800;1,800&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&display=swap">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<div class="pv" id="pv">Aperçu · couleurs :
-  <button data-th="arena" class="on">A Aréna</button><button data-th="graphite">B Graphite</button><button data-th="nuit">C Nuit</button><button data-th="clair">D Clair</button><button data-th="marine">Actuel</button>
+<div class="pv" id="pv">Aperçu :
+  <button data-th="glace">B1 Glace</button><button data-th="rouge">B2 Rouge</button><button data-th="vert">B3 Vert</button><button data-th="or">B4 Or</button><button data-th="clairbleu">L1 Clair bleu</button><button data-th="clairrouge">L2 Clair rouge</button><button data-th="telegraphe">T Télégraphe</button><button data-th="marine">Actuel</button>
 </div>
 <header>
-  <button id="burger" class="burger" aria-label="Menu"><i></i><i></i><i></i></button>
   <h1>Puck<span>Dog</span></h1>
   <button id="refresh" class="refresh" aria-label="Actualiser"><span id="updated" class="muted"></span><b>↻</b></button>
+  <button id="burger" class="burger" aria-label="Menu"><i></i><i></i><i></i></button>
 </header>
 <div id="ticker" class="ticker"></div>
 <div id="scrim" class="scrim"></div>
@@ -36,15 +36,16 @@
     <div id="hero"></div>
     <div class="filters" id="filters">
       <button data-f="all" class="on">Tout</button>
-      <button data-f="team">Mon équipe</button>
       <button data-f="fr">Presse romande</button>
       <button data-f="de">Presse alémanique</button>
       <button data-f="it">Presse tessinoise</button>
     </div>
+    <div class="teamf" data-tf></div>
     <div id="news"></div>
   </section>
 
   <section id="tab-matchs">
+    <div class="teamf" data-tf></div>
     <h2>Aujourd'hui</h2><div id="today"></div>
     <h2>Derniers résultats</h2><div id="results"></div>
     <h2>À venir</h2><div id="upcoming"></div>

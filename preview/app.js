@@ -12,7 +12,7 @@ const KEYWORDS = { // mots qui signalent une équipe dans un titre (id National 
 // Anciens identifiants (TheSportsDB) -> National League, pour garder l'équipe choisie.
 const OLD_IDS = { "140977": "103140", "140976": "103138", "141409": "103141", "140968": "102126", "140974": "101151", "140973": "101150",
   "140972": "101152", "141130": "102128", "142471": "101149", "141408": "103144", "140969": "102127" };
-let data = { games: [], news: [], teams: {}, next: {}, last: {} }, filter = "all";
+let data = { games: [], news: [], teams: {}, next: {}, last: {} }, filter = "all", tf = null; // tf : équipe choisie dans le filtre
 let team = (() => { try { const t = localStorage.getItem("team") || "103140"; return OLD_IDS[t] || t; } catch { return "103140"; } })();
 
 const short = n => String(n || "?").replace(/^(HC|EHC|SC|EV)\s+/, "").replace(/\s+HC$/, "").replace(/^SCRJ Lakers$/, "Rapperswil");
@@ -107,8 +107,9 @@ function badges(c) {
   return `<img class="lg wide" src="${NL_LOGO}" alt="National League" loading="lazy" onerror="this.style.display='none'">`;
 }
 function news() {
-  const re = KEYWORDS[team];
-  const hit = c => c.items.some(n => filter === "all" || (filter === "team" ? re && re.test(n.title + " " + (n.fr || "")) : n.lang === filter));
+  const re = KEYWORDS[team], fre = tf && KEYWORDS[tf];
+  const txt = n => n.title + " " + (n.fr || "") + " " + (n.summary || "") + " " + (n.frSum || "");
+  const hit = c => c.items.some(n => filter === "all" || n.lang === filter) && (!tf || c.items.some(n => fre && fre.test(txt(n))));
   const list = clusters(data.news).filter(hit);
   $("news").innerHTML = list.length ? list.map(c => { const n = c.rep, key = esc(n.url), open = openIds.has(n.url), isMine = re && c.items.some(x => re.test(x.title + " " + (x.fr || "")));
     const srcs = [...new Set(c.items.map(x => x.source))];
@@ -117,8 +118,18 @@ function news() {
         <h3>${esc(n.fr || n.title)}</h3></span><i class="chev">⌄</i></button>
       <div class="nb">${c.summary ? `<p class="sum">${esc(c.summary)}</p>` : ""}
         <p class="srcs">Sources :</p><ul class="sl">${c.items.map(x => `<li><a href="${esc(x.url)}" target="_blank" rel="noopener"><b>${esc(x.source)}</b> · ${esc(x.fr || x.title)}${x.fr ? ` <span class="muted">(traduit de l'${LANG[x.lang] || x.lang})</span>` : ""} →</a></li>`).join("")}</ul></div></article>`; }).join("")
-    : `<p class="empty">Rien pour l'instant.</p>`;
+    : `<p class="empty">${tf ? "Pas d'actu récente sur cette équipe." : "Rien pour l'instant."}</p>`;
 }
+// Filtre par équipe : une rangée de logos, sur l'Actu et sur les Matchs.
+function teamFilter() {
+  const nm = names(), order = (data.table || []).map(r => r.id).filter(id => nm[id]);
+  const ids = [team, ...order.filter(id => id !== team)];
+  const html = `<button class="all ${tf ? "" : "on"}" data-tf="">Toutes</button>` + ids.map(id =>
+    `<button class="${tf === id ? "on" : ""}" data-tf="${esc(id)}" aria-label="${esc(short(nm[id]))}" title="${esc(short(nm[id]))}">${logo(id)}</button>`).join("");
+  document.querySelectorAll("[data-tf]:not(button)").forEach(el => el.innerHTML = html);
+}
+document.addEventListener("click", e => { const b = e.target.closest("button[data-tf]"); if (!b) return;
+  tf = b.dataset.tf && b.dataset.tf !== tf ? b.dataset.tf : null; teamFilter(); news(); games(); });
 document.addEventListener("click", e => { const h = e.target.closest(".news .nh"); if (!h) return; const a = h.closest(".news"), k = a.dataset.key;
   a.classList.toggle("open"); const u = new DOMParser().parseFromString(k, "text/html").documentElement.textContent; a.classList.contains("open") ? openIds.add(u) : openIds.delete(u); });
 
@@ -138,10 +149,11 @@ function games() {
   // Regroupe par jour, avec la date en petit titre.
   const byDay = (l, newest) => { const m = new Map(); for (const g of l) { const k = when(g.at); (m.get(k) || m.set(k, []).get(k)).push(g); }
     return [...m].map(([k, gs]) => `<p class="day">${esc(k)}</p>` + sortMine(gs).map(game).join("")).join(""); };
-  const today = data.games.filter(g => dayDiff(g.at) === 0).sort((a, b) => (isLive(b) - isLive(a)) || a.at - b.at);
-  const done = data.games.filter(g => isFinal(g) && dayDiff(g.at) < 0).sort((a, b) => b.at - a.at);
-  const days = [...new Set(done.map(g => when(g.at)))].slice(0, 3);
-  const up = data.games.filter(g => !isFinal(g) && dayDiff(g.at) > 0 && dayDiff(g.at) <= 4).sort((a, b) => a.at - b.at);
+  const pool = tf ? data.games.filter(g => g.homeId === tf || g.awayId === tf) : data.games;
+  const today = pool.filter(g => dayDiff(g.at) === 0).sort((a, b) => (isLive(b) - isLive(a)) || a.at - b.at);
+  const done = pool.filter(g => isFinal(g) && dayDiff(g.at) < 0).sort((a, b) => b.at - a.at);
+  const days = [...new Set(done.map(g => when(g.at)))].slice(0, tf ? 5 : 3); // une équipe : ses 5 derniers matchs
+  const up = pool.filter(g => !isFinal(g) && dayDiff(g.at) > 0 && (tf || dayDiff(g.at) <= 4)).sort((a, b) => a.at - b.at).slice(0, tf ? 5 : 99);
   $("today").innerHTML = today.length ? sortMine(today).map(game).join("") : `<p class="empty">Pas de match aujourd'hui.</p>`;
   $("results").innerHTML = done.length ? byDay(done.filter(g => days.includes(when(g.at)))) : `<p class="empty">Pas de résultat récent.</p>`;
   $("upcoming").innerHTML = up.length ? byDay(up) : `<p class="empty">Pas de match prévu ces prochains jours.</p>`;
@@ -185,16 +197,65 @@ async function detail(id) {
     <table class="tbl per"><thead><tr><th class="l"></th>${d.periods.map(p => `<th>${esc(p[0])}</th>`).join("")}<th>Total</th></tr></thead><tbody>
       <tr><td class="l">${esc(nmH)}</td>${d.periods.map(p => `<td>${esc(p[1] ?? 0)}</td>`).join("")}<td class="p">${esc(g.hs)}</td></tr>
       <tr><td class="l">${esc(nmA)}</td>${d.periods.map(p => `<td>${esc(p[2] ?? 0)}</td>`).join("")}<td class="p">${esc(g.as)}</td></tr></tbody></table>
+    ${recap(g, d, nmH, nmA)}${stats(d, nmH, nmA)}
     <h2>Buts</h2>${d.goals.length ? d.goals.map(x => `<div class="ev ${x.home ? "" : "away"}"><span class="tm">${esc(x.p === "Prol." ? "Prol." : x.p + "e")} · ${esc(x.t)}</span>
       <span class="who"><b>${esc(x.who)}</b>${x.assists.length ? ` <span class="muted">(${esc(x.assists.join(", "))})</span>` : ""}<small>${esc(side(x.home))}${x.sit ? " · " + esc(SIT[x.sit] || x.sit) : ""}</small></span><span class="sc">${esc(x.score)}</span></div>`).join("") : `<p class="empty">Aucun but.</p>`}
-    ${d.shootout.length ? `<h2>Tirs au but</h2>${d.shootout.map(x => `<div class="ev ${x.home ? "" : "away"}"><span class="tm">${x.goal ? "✓" : "✗"}</span><span class="who">${esc(x.who)}<small>${esc(side(x.home))}</small></span></div>`).join("")}` : ""}
+    ${d.shootout.length ? `<h2>Tirs au but</h2><p class="recap" style="margin-top:6px">${[[true, nmH], [false, nmA]].map(([hm, n]) => { const t = d.shootout.filter(x => x.home === hm), ok = t.filter(x => x.goal);
+      return `<b>${esc(n)}</b> ${ok.length}/${t.length}${ok.length ? " (" + ok.map(x => esc(x.who.split(" ").pop())).join(", ") + ")" : ""}`; }).join("<br>")}</p>` : ""}
     ${d.shots.home.length ? `<h2>Tirs cadrés</h2><table class="tbl per"><thead><tr><th class="l"></th>${d.shots.home.map((_, i) => `<th>${i < 3 ? i + 1 + (i ? "e" : "er") : "Prol."}</th>`).join("")}<th>Total</th></tr></thead><tbody>
       <tr><td class="l">${esc(nmH)}</td>${d.shots.home.map(v => `<td>${esc(v)}</td>`).join("")}<td class="p">${esc(d.shots.home.reduce((a, b) => a + b, 0))}</td></tr>
       <tr><td class="l">${esc(nmA)}</td>${d.shots.away.map(v => `<td>${esc(v)}</td>`).join("")}<td class="p">${esc(d.shots.away.reduce((a, b) => a + b, 0))}</td></tr></tbody></table>` : ""}
-    ${d.penalties.length ? `<h2>Pénalités</h2>${d.penalties.map(x => `<div class="ev ${x.home ? "" : "away"}"><span class="tm">${esc(x.p === "Prol." ? "Prol." : x.p + "e")} · ${esc(x.t)}</span><span class="who">${esc(x.who || "Équipe")}<small>${esc(side(x.home))}</small></span><span class="sc">${esc(x.min)} min</span></div>`).join("")}` : ""}
     <h2>Infos</h2><p class="muted">${[d.spectators ? `${d.spectators.toLocaleString("fr-CH")} spectateurs` : "", d.coaches.filter(Boolean).length ? "Entraîneurs : " + d.coaches.filter(Boolean).map(esc).join(" et ") : "", d.referees.length ? "Arbitres : " + d.referees.map(esc).join(", ") : ""].filter(Boolean).join("<br>")}</p>`;
   $("match").innerHTML = head + body + link(g);
   $("back").onclick = () => history.back();
+}
+// Résumé court écrit à partir de la fiche : vainqueur, scénario, buteur décisif, tirs et supériorité numérique.
+function recap(g, d, nmH, nmA) {
+  if (!isFinal(g) || g.hs === null) return "";
+  const hw = g.hs > g.as, W = hw ? nmH : nmA, L = hw ? nmA : nmH, ws = Math.max(g.hs, g.as), ls = Math.min(g.hs, g.as);
+  const how = g.status === "AP" ? " aux tirs au but" : g.status === "AOT" ? " après prolongation" : "";
+  const out = [`<b>${esc(W)}</b> s'impose ${ws}–${ls}${how} ${hw ? "à domicile" : "à l'extérieur"} face à ${esc(L)}.`];
+  const gs = d.goals || [];
+  if (gs.length) {
+    // Le vainqueur a-t-il été mené ?
+    let worst = 0, at = null;
+    for (const x of gs) { const [h, a] = x.score.split("–").map(Number), diff = hw ? h - a : a - h; if (diff < worst) { worst = diff; at = x.score; } }
+    if (worst < 0) out.push(`Mené ${hw ? at : at.split("–").reverse().join("–")}, ${esc(W)} a renversé la situation.`);
+    else if (gs[0].home === hw && ws - ls >= 3) out.push(`${esc(W)} a ouvert le score et n'a jamais été inquiété.`);
+    const win = g.status === "AP" ? null : gs.find(x => x.home === hw && Number(x.score.split("–")[hw ? 0 : 1]) === ls + 1);
+    if (win && win.who) out.push(`But décisif de ${esc(win.who)} (${win.p === "Prol." ? "en prolongation" : win.p + "e tiers, " + win.t}).`);
+    const cnt = {}; for (const x of gs) if (x.who) cnt[x.who] = (cnt[x.who] || 0) + 1;
+    const multi = Object.entries(cnt).filter(([, n]) => n >= 2).sort((a, b) => b[1] - a[1])[0];
+    if (multi) out.push(`${multi[1] === 2 ? "Doublé" : multi[1] === 3 ? "Triplé" : multi[1] + " buts"} pour ${esc(multi[0])}.`);
+  }
+  const h = d.stats?.home, a = d.stats?.away;
+  if (h && a && h.sog != null) {
+    const dom = h.sog - a.sog >= 8 ? nmH : a.sog - h.sog >= 8 ? nmA : null;
+    out.push(dom ? `${esc(dom)} a dominé aux tirs (${Math.max(h.sog, a.sog)}–${Math.min(h.sog, a.sog)}).` : `Match équilibré aux tirs (${h.sog}–${a.sog}).`);
+    const pp = [[nmH, h], [nmA, a]].filter(([, t]) => t.ppg > 0).map(([n, t]) => `${esc(n)} ${t.ppg}/${t.ppo}`);
+    if (pp.length) out.push(`En supériorité numérique : ${pp.join(", ")}.`);
+  }
+  return `<p class="recap">${out.join(" ")}</p>`;
+}
+// Statistiques avancées, face à face avec une barre de proportion.
+function stats(d, nmH, nmA) {
+  const h = d.stats?.home, a = d.stats?.away;
+  if (!h || !a) return "";
+  const pct = v => v == null ? "–" : Math.round(v) + " %";
+  const sv = (ga, sa) => sa ? Math.round((1 - ga / sa) * 1000) / 10 + " %" : "–";
+  const rows = [
+    ["Tirs cadrés", h.sog, a.sog, h.sog, a.sog],
+    ["Efficacité aux tirs", pct(h.sogPercentage), pct(a.sogPercentage), h.sogPercentage, a.sogPercentage],
+    ["Arrêts du gardien", sv(h.ga, a.sog), sv(a.ga, h.sog), a.sog ? 1 - h.ga / a.sog : 0, h.sog ? 1 - a.ga / h.sog : 0],
+    ["Supériorité numérique", `${h.ppg ?? 0}/${h.ppo ?? 0}`, `${a.ppg ?? 0}/${a.ppo ?? 0}`, h.ppPercentage, a.ppPercentage, `${pct(h.ppPercentage)}`, `${pct(a.ppPercentage)}`],
+    ["Infériorité numérique", pct(h.pkPercentage), pct(a.pkPercentage), h.pkPercentage, a.pkPercentage, `${(h.pks ?? 0) - (h.pkga ?? 0)}/${h.pks ?? 0} tuées`, `${(a.pks ?? 0) - (a.pkga ?? 0)}/${a.pks ?? 0} tuées`],
+    ["Mises au jeu gagnées", pct(h.foPercentage), pct(a.foPercentage), h.fow, a.fow, `${h.fow ?? 0}`, `${a.fow ?? 0}`],
+    ["Tirs bloqués", h.bks, a.bks, h.bks, a.bks],
+    ["Minutes de pénalité", h.pim, a.pim, h.pim, a.pim],
+  ].filter(r => r[1] != null && r[2] != null);
+  const bar = (x, y) => { x = +x || 0; y = +y || 0; const t = x + y || 1; return `<div class="sb"><i class="${x > y ? "hi" : ""}" style="width:${x / t * 100}%"></i><i class="${y > x ? "hi" : ""}" style="width:${y / t * 100}%;margin-left:0"></i></div>`; };
+  return `<h2>Statistiques</h2><div class="sthead"><span>${esc(nmH)}</span><span>${esc(nmA)}</span></div><div class="stt">${rows.map(([lab, x, y, bx, by, sx, sy]) =>
+    `<div class="sr"><div class="sv"><span>${esc(x)}${sx ? `<small>${esc(sx)}</small>` : ""}</span><em>${esc(lab)}</em><span>${esc(y)}${sy ? `<small>${esc(sy)}</small>` : ""}</span></div>${bar(bx, by)}</div>`).join("")}</div>`;
 }
 const SIT = { powerplay: "en supériorité", shorthanded: "en infériorité", emptynet: "cage vide", emptyNet: "cage vide", penaltyshot: "penalty", penaltyShot: "penalty", pp1: "en supériorité", pp2: "à 5 contre 3", sh1: "en infériorité", sh2: "à 3 contre 5", en: "cage vide", ps: "penalty", eq: "", gwg: "but décisif" };
 const link = g => `<p class="center" style="margin:22px 0"><a class="more" href="https://www.nationalleague.ch/game/${encodeURIComponent(g.id)}" target="_blank" rel="noopener">Fiche complète sur nationalleague.ch →</a></p>`;
@@ -216,7 +277,7 @@ function teams() {
 }
 
 function render() {
-  hero(); ticker(); news(); games(); table(); teams();
+  hero(); ticker(); teamFilter(); news(); games(); table(); teams();
   $("updated").textContent = data.updated ? "Mis à jour " + ago(data.updated) : "Chargement…";
 }
 
@@ -249,7 +310,7 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden) load
 setInterval(load, 5 * 60 * 1000);
 // Aperçu : choix de la palette (gardé en mémoire).
 { const set = th => { document.documentElement.dataset.th = th; document.querySelectorAll("#pv button").forEach(b => b.classList.toggle("on", b.dataset.th === th)); try { localStorage.setItem("pvTheme", th); } catch {} };
-  let th = "arena"; try { th = localStorage.getItem("pvTheme") || th; } catch {}
+  let th = "glace"; try { const v = localStorage.getItem("pvTheme"); if (v && document.querySelector(`#pv [data-th="${v}"]`)) th = v; } catch {}
   set(th); $("pv").addEventListener("click", e => { const b = e.target.closest("button"); if (b) set(b.dataset.th); }); }
 load();
 }

@@ -66,10 +66,13 @@ try {
 // Fiche détaillée des matchs récents et en cours : data/games/<id>.json (une fois finie, elle ne change plus).
 mkdirSync("data/games", { recursive: true });
 const clock = s => { s = String(+s || 0).padStart(3, "0"); return `${+s.slice(0, -2)}:${s.slice(-2)}`; }; // l'API donne « 2630 » pour 26:30
+// Statistiques d'équipe utiles au résumé (tirs, supériorité, mises au jeu, tirs bloqués, pénalités).
+const ST = ["g", "ga", "sa", "sog", "sogPercentage", "shm", "shp", "bks", "ppo", "ppg", "ppt", "ppPercentage", "pks", "pkga", "pkPercentage", "fow", "fol", "foPercentage", "pim"];
+const st = t => t ? Object.fromEntries(ST.filter(k => t[k] != null).map(k => [k, typeof t[k] === "number" ? Math.round(t[k] * 10) / 10 : t[k]])) : null;
 const nm = (f, l) => [f, l].filter(Boolean).join(" ");
 for (const g of out.games.filter(g => g.status === "LIVE" || (g.status !== "NS" && Date.now() - g.at < 4 * 864e5))) {
   const file = `data/games/${g.id}.json`;
-  if (existsSync(file) && JSON.parse(readFileSync(file, "utf8")).final) continue;
+  if (existsSync(file)) { const f = JSON.parse(readFileSync(file, "utf8")); if (f.final && f.stats) continue; } // refaite si elle n'a pas encore les statistiques
   try {
     const d = await nl("games/" + g.id), r = d.result || {}, o = d.overview || {};
     const all = (d.actions || []).flatMap(p => p.actions || []);
@@ -85,6 +88,7 @@ for (const g of out.games.filter(g => g.status === "LIVE" || (g.status !== "NS" 
       shootout: (d.penalties || []).map(s => ({ home: !!s.homeTeam, who: nm(s.playerFirstName, s.playerLastName), goal: !!s.goal })),
       shots: { home: [d.teamStatsHome?.sog1, d.teamStatsHome?.sog2, d.teamStatsHome?.sog3, o.isOvertime ? d.teamStatsHome?.sogOt : null].filter(v => v != null),
                away: [d.teamStatsAway?.sog1, d.teamStatsAway?.sog2, d.teamStatsAway?.sog3, o.isOvertime ? d.teamStatsAway?.sogOt : null].filter(v => v != null) },
+      stats: { home: st(d.teamStatsHome), away: st(d.teamStatsAway) },
       arena: o.arena || "", spectators: +o.spectators || null, referees: o.referees || [], coaches: [o.homeTeamCoach, o.awayTeamCoach],
     }));
     await sleep(300);

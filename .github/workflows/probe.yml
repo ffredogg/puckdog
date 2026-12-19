@@ -1,9 +1,0 @@
-name: probe
-on: workflow_dispatch
-jobs:
-  p:
-    runs-on: ubuntu-latest
-    steps:
-      - run: |
-          curl -s "https://www.nationalleague.ch/api/games/20271105000197?lang=fr-CH" -A "PuckDog" > g.json
-          node -e 'const d=require("./g.json");console.log(JSON.stringify(d.teamStatsHome));console.log(Object.keys(d));const p=d.playerStats;console.log(typeof p, Array.isArray(p)?p.length:Object.keys(p||{}));console.log(JSON.stringify(p).slice(0,2500));console.log(JSON.stringify(d.overview).slice(0,1500))'
