@@ -1,7 +1,7 @@
 // Hors ligne : l'app s'ouvre même sans réseau, avec la dernière version reçue.
 // Toujours le réseau d'abord : à chaque ouverture ou actualisation, on charge la version en ligne.
 // Le cache ne sert que si le réseau ne répond pas.
-const CACHE = "puckdog-v14";
+const CACHE = "puckdog-v15";
 const SHELL = ["./", "index.html", "style.css", "app.js", "manifest.webmanifest", "icons/icon-192.png"];
 self.addEventListener("install", e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())));
 self.addEventListener("activate", e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x !== CACHE).map(x => caches.delete(x)))).then(() => self.clients.claim())));
