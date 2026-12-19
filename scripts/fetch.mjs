@@ -155,3 +155,6 @@ if (!out.news.length && old.news) out.news = old.news;
 out.updated = Date.now(); // heure de fin de la récupération
 writeFileSync("data/data.json", JSON.stringify(out));
 console.log(`games=${out.games.length} news=${out.news.length} errors=${out.errors.length}`, out.errors);
+// Petite liste des matchs d'hier à demain, lue chaque minute par le service d'alertes de but (dossier notifs/).
+writeFileSync("data/live.json", JSON.stringify({ games: out.games.filter(g => Math.abs(g.at - Date.now()) < 36 * 36e5)
+  .map(({ id, home, away, homeId, awayId, at, status }) => ({ id, home, away, homeId, awayId, at, status })) }));

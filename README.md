@@ -10,3 +10,9 @@ Adresse : https://puckdog.fredog.ch
 
 ## L'installer sur l'iPhone
 Ouvre https://puckdog.fredog.ch dans Safari, touche Partager, puis « Sur l'écran d'accueil ».
+
+## Alertes de but
+
+Le dossier `notifs/` contient un petit service Cloudflare Workers (offre gratuite) qui regarde les matchs en cours
+chaque minute et envoie une notification (Web Push) à chaque but. Il est déployé par `.github/workflows/notifs.yml`
+avec le secret `CLOUDFLARE_API_TOKEN`. L'app l'utilise depuis l'onglet « Mon équipe ».
