@@ -1,0 +1,30 @@
+name: Déployer les alertes de but
+# Met en ligne le service d'alertes (dossier notifs/) sur Cloudflare Workers, offre gratuite.
+# Il faut le secret CLOUDFLARE_API_TOKEN (Settings > Secrets and variables > Actions).
+on:
+  push:
+    branches: [main]
+    paths: ["notifs/**", ".github/workflows/notifs.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Déployer
+        working-directory: notifs
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ]; then echo "Secret CLOUDFLARE_API_TOKEN manquant"; exit 1; fi
+          [ -n "$CLOUDFLARE_ACCOUNT_ID" ] || unset CLOUDFLARE_ACCOUNT_ID
+          npx -y wrangler@4 deploy 2>&1 | tee deploy.log
+          url=$(grep -o 'https://[a-z0-9.-]*workers\.dev' deploy.log | head -1)
+          echo "Adresse du service : $url"
+          [ -n "$url" ] && curl -s "$url/status"

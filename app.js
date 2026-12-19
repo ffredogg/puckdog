@@ -266,7 +266,7 @@ function teams() {
 }
 
 function render() {
-  ticker(); teamFilter(); news(); games(); table(); teams();
+  ticker(); teamFilter(); news(); games(); table(); teams(); alerts?.draw();
   $("updated").textContent = data.updated ? "Mis à jour " + ago(data.updated) : "Chargement…";
 }
 
@@ -286,7 +286,7 @@ $("nav").addEventListener("click", e => { const b = e.target.closest("button"); 
   document.querySelectorAll("#nav button, section").forEach(x => x.classList.remove("on"));
   b.classList.add("on"); $("tab-" + b.dataset.t).classList.add("on"); lastTab = b.dataset.t; if (location.hash) history.replaceState(null, "", location.pathname); scrollTo(0, 0); });
 $("teams").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return;
-  team = b.dataset.id; try { localStorage.setItem("team", team); } catch {} render(); });
+  team = b.dataset.id; try { localStorage.setItem("team", team); } catch {} render(); alerts.teamChanged(); });
 $("refresh").addEventListener("click", load);
 // Tirer la page vers le bas pour actualiser (l'app installée sur l'iPhone n'a pas ce geste d'elle-même).
 { let y0 = null; const ptr = $("ptr");
@@ -315,5 +315,50 @@ if ("serviceWorker" in navigator) {
   navigator.serviceWorker.addEventListener("controllerchange", () => { if (hadController && !reloaded) { reloaded = true; location.reload(); } });
   navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then(r => r.update()).catch(() => {});
 }
+// Alertes de but : notification à chaque but de mon équipe (ou de tous les matchs), via le service notifs/ sur Cloudflare.
+const alerts = (() => {
+  const API = "https://puckdog-notifs.ffredogg.workers.dev";
+  const box = $("alerts"), ios = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  const standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone;
+  let mode = (() => { try { return localStorage.getItem("alerts") || "team"; } catch { return "team"; } })(), sub = null, msg = "", busy = false;
+  const ok = "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+  const teamName = () => short(names()[team] || data.teams[team] || "mon équipe");
+  const post = (path, body) => fetch(API + path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
+    .then(r => r.json().then(j => { if (!r.ok) throw new Error(j.error || "erreur " + r.status); return j; }));
+  const save = () => post("/subscribe", { sub: sub.toJSON(), teams: mode === "all" ? "all" : [team] });
+  function draw() {
+    if (!box) return;
+    if (!ok) { box.innerHTML = `<p class="muted">${ios && !standalone
+      ? "Pour recevoir une notification à chaque but, ajoute d'abord PuckDog à l'écran d'accueil (bouton Partager, puis « Sur l'écran d'accueil »), puis ouvre l'app depuis son icône."
+      : "Cet appareil ne permet pas les notifications (sur iPhone : iOS 16.4 ou plus récent, app ouverte depuis l'écran d'accueil)."}</p>`; return; }
+    if (Notification.permission === "denied") { box.innerHTML = `<p class="muted">Les notifications sont bloquées. Autorise-les dans Réglages, Notifications, PuckDog.</p>`; return; }
+    box.innerHTML = `<p class="muted">${sub ? "Activées. Tu reçois une notification à chaque but de :" : "Reçois une notification à chaque but, en 1 à 2 minutes. Pour :"}</p>
+      <div class="teams"><button data-m="team" class="${mode === "team" ? "on" : ""}">${esc(teamName())}</button><button data-m="all" class="${mode === "all" ? "on" : ""}">Tous les matchs</button></div>
+      <div class="act">${sub ? `<button data-a="test" class="ghost" ${busy ? "disabled" : ""}>Tester</button><button data-a="off" class="ghost" ${busy ? "disabled" : ""}>Désactiver</button>`
+        : `<button data-a="on" ${busy ? "disabled" : ""}>Activer les alertes</button>`}</div>${msg ? `<p class="muted msg">${esc(msg)}</p>` : ""}`;
+  }
+  async function act(a) {
+    busy = true; msg = ""; draw();
+    try {
+      const reg = await navigator.serviceWorker.ready;
+      if (a === "on") {
+        if (await Notification.requestPermission() !== "granted") throw new Error("Notifications refusées.");
+        const { key } = await (await fetch(API + "/key")).json();
+        sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: Uint8Array.from(atob(key.replace(/-/g, "+").replace(/_/g, "/")), c => c.charCodeAt(0)) });
+        await save(); msg = "C'est prêt ! Touche « Tester » pour vérifier.";
+      } else if (a === "test") { await post("/test", { sub: sub.toJSON() }); msg = "Notification de test envoyée."; }
+      else if (a === "off") { await post("/unsubscribe", { sub: sub.toJSON() }).catch(() => {}); await sub.unsubscribe(); sub = null; msg = "Alertes désactivées."; }
+    } catch (e) { msg = "Oups : " + (e.message || e); }
+    busy = false; draw();
+  }
+  box?.addEventListener("click", async e => {
+    const m = e.target.closest("[data-m]"), b = e.target.closest("[data-a]");
+    if (m && m.dataset.m !== mode) { mode = m.dataset.m; try { localStorage.setItem("alerts", mode); } catch {} if (sub) save().catch(() => {}); draw(); }
+    if (b && !busy) act(b.dataset.a);
+  });
+  if (ok) navigator.serviceWorker.ready.then(r => r.pushManager.getSubscription()).then(s => { sub = s; if (s) save().catch(() => {}); draw(); });
+  draw();
+  return { draw, teamChanged() { if (sub && mode === "team") save().catch(() => {}); draw(); } };
+})();
 load();
 }

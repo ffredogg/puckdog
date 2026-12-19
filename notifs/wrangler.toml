@@ -1,0 +1,19 @@
+# Service d'alertes de but de PuckDog (Cloudflare Workers, offre gratuite).
+# Déployé automatiquement par .github/workflows/notifs.yml.
+name = "puckdog-notifs"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+workers_dev = true
+
+# Toutes les minutes : regarde les matchs en cours et envoie une alerte à chaque nouveau but.
+[triggers]
+crons = ["* * * * *"]
+
+# Un seul « objet durable » garde les abonnements, l'état des matchs et les clés d'envoi.
+[[durable_objects.bindings]]
+name = "HUB"
+class_name = "Hub"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Hub"]
