@@ -317,7 +317,7 @@ if ("serviceWorker" in navigator) {
 }
 // Alertes de but : notification à chaque but de mon équipe (ou de tous les matchs), via le service notifs/ sur Cloudflare.
 const alerts = (() => {
-  const API = "https://puckdog-notifs.REMPLACER.workers.dev";
+  const API = "https://puckdog-notifs.ffredogg.workers.dev";
   const box = $("alerts"), ios = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
   const standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone;
   let mode = (() => { try { return localStorage.getItem("alerts") || "team"; } catch { return "team"; } })(), sub = null, msg = "", busy = false;
