@@ -157,4 +157,6 @@ writeFileSync("data/data.json", JSON.stringify(out));
 console.log(`games=${out.games.length} news=${out.news.length} errors=${out.errors.length}`, out.errors);
 // Petite liste des matchs d'hier à demain, lue chaque minute par le service d'alertes de but (dossier notifs/).
 writeFileSync("data/live.json", JSON.stringify({ games: out.games.filter(g => Math.abs(g.at - Date.now()) < 36 * 36e5)
-  .map(({ id, home, away, homeId, awayId, at, status }) => ({ id, home, away, homeId, awayId, at, status })) }));
+  .map(({ id, home, away, homeId, awayId, at, status }) => ({ id, home, away, homeId, awayId, at, status })),
+  // et les dernières actus, pour les alertes « nouvelle actu »
+  news: out.news.slice(0, 30).map(n => ({ url: n.url, title: n.fr || n.title, source: n.source, at: n.at })) }));

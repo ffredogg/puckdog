@@ -170,6 +170,8 @@ h1 a{color:inherit}
 /* Alertes de but (onglet Mon équipe) */
 .alerts p{margin:0 0 10px;font-size:14px}
 .alerts .teams{margin-bottom:10px}
+.alerts .lbl{margin:12px 0 6px;font-size:13px;font-weight:600;color:var(--ink)}
+.alerts .teams.three{grid-template-columns:1fr 1fr 1fr}
 .alerts .act{display:flex;gap:8px;flex-wrap:wrap}
 .alerts .act button{border:1px solid var(--acc);background:var(--acc);color:var(--on-acc);font:inherit;font-size:14px;font-weight:600;padding:8px 16px;min-height:44px;border-radius:6px;cursor:pointer}
 .alerts .act button.ghost{background:none;color:var(--ink);border-color:var(--line);font-weight:500}

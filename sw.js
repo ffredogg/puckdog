@@ -20,6 +20,7 @@ self.addEventListener("push", e => {
 self.addEventListener("notificationclick", e => {
   e.notification.close();
   const url = new URL(e.notification.data?.url || "./", self.registration.scope).href;
+  if (!url.startsWith(self.registration.scope)) { e.waitUntil(clients.openWindow(url)); return; } // actu : article sur le site du journal
   e.waitUntil(clients.matchAll({ type: "window", includeUncontrolled: true }).then(list => {
     const w = list.find(c => c.url.startsWith(self.registration.scope));
     return w ? w.navigate(url).then(c => (c || w).focus()) : clients.openWindow(url);
