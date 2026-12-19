@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>PuckDog – aperçu v2</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0B1320">
+<link rel="icon" type="image/svg+xml" href="../icons/icon.svg">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Barlow+Condensed:wght@600;700;800&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="pv" id="pv">Aperçu · couleurs :
+  <button data-th="glace" class="on">1 Glace électrique</button><button data-th="rouge">2 Rouge et blanc</button><button data-th="neon">3 Néon</button><button data-th="arena">4 Orange aréna</button><button data-th="marine">Actuel</button>
+</div>
+<header>
+  <button id="burger" class="burger" aria-label="Menu"><i></i><i></i><i></i></button>
+  <h1>Puck<span>Dog</span></h1>
+  <button id="refresh" class="refresh" aria-label="Actualiser"><span id="updated" class="muted"></span><b>↻</b></button>
+</header>
+<div id="ticker" class="ticker"></div>
+<div id="scrim" class="scrim"></div>
+<nav id="nav" class="drawer">
+  <p class="dh">Puck<span>Dog</span></p>
+  <button data-t="actu" class="on">Actu</button>
+  <button data-t="matchs">Résultats et calendrier</button>
+  <button data-t="classement">Classement</button>
+  <button data-t="equipe">Mon équipe</button>
+</nav>
+
+<div id="ptr" class="ptr">Relâche pour actualiser</div>
+<main>
+  <section id="tab-actu" class="on">
+    <div id="hero"></div>
+    <div class="filters" id="filters">
+      <button data-f="all" class="on">Tout</button>
+      <button data-f="team">Mon équipe</button>
+      <button data-f="fr">Presse romande</button>
+      <button data-f="de">Presse alémanique</button>
+      <button data-f="it">Presse tessinoise</button>
+    </div>
+    <div id="news"></div>
+  </section>
+
+  <section id="tab-matchs">
+    <h2>Aujourd'hui</h2><div id="today"></div>
+    <h2>Derniers résultats</h2><div id="results"></div>
+    <h2>À venir</h2><div id="upcoming"></div>
+  </section>
+
+  <section id="tab-match"><div id="match"></div></section>
+
+  <section id="tab-classement">
+    <h2>Classement National League</h2><div id="table"></div>
+    <div class="legend tbl"><span class="f"><i class="w"></i>Victoire</span><span class="f"><i class="w ot"></i>Victoire ap. prol./TAB</span><span class="f"><i class="l"></i>Défaite</span><span class="f"><i class="l ot"></i>Défaite ap. prol./TAB</span></div>
+    <p class="muted" style="margin-top:6px">Forme : les 10 derniers matchs, le plus récent à droite.</p>
+  </section>
+
+  <section id="tab-equipe">
+    <h2>Mon équipe</h2>
+    <p class="muted">Choisis ton équipe : l'accueil, l'actu et les matchs se mettent en avant pour elle.</p>
+    <div id="teams" class="teams"></div>
+    <h2>Sources</h2>
+    <p class="muted">Matchs, fiches de match, classement et logos : National League. Actu : National League, Swisshabs, RTS, Blick, Le Temps, Tribune de Genève, 24 heures, SRF, NZZ et RSI (titres et résumés traduits en français). Mise à jour automatique toutes les 10 minutes.</p>
+  </section>
+</main>
+<script src="app.js"></script>
+</body>
+</html>
