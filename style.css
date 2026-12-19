@@ -175,3 +175,4 @@ h1 a{color:inherit}
 .alerts .act button.ghost{background:none;color:var(--ink);border-color:var(--line);font-weight:500}
 .alerts .act button:disabled{opacity:.5}
 .alerts .msg{margin-top:8px}
+.news{scroll-margin-top:12px}

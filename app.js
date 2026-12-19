@@ -44,16 +44,26 @@ function game(g) {
 // Regroupe les news qui parlent du même sujet (mots en commun dans les titres, publiées à moins de 48 h d'écart).
 const STOP = new Set("avec sans contre apres avant pour dans plus cette leur leurs elle elles sont etre fait face lors entre vers chez tout tous tres mais nous vous match matchs saison hockey glace national league swiss suisse premier premiere nouveau nouvelle deux trois soir jour annee depuis encore toujours selon aussi comme quand dont ainsi apres".split(" "));
 const norm = s => String(s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
-const toks = n => new Set(norm(n.fr || n.title).split(/[^a-z0-9]+/).filter(w => w.length >= 4 && !STOP.has(w)));
+const TEAMW = new Set("servette geneve genf gshc gotteron fribourg freiburg lausanne bern berne davos lugano ambri piotta biel bienne kloten ajoie tigers langnau zurich lions zoug rapperswil jona lakers scrj".split(" "));
+const toks = n => new Set(norm(n.fr || n.title).split(/[^a-z0-9]+/).filter(w => w.length >= 4 && !STOP.has(w) && !TEAMW.has(w)));
+const teamsOf = n => { const t = n.title + " " + (n.fr || ""); return Object.keys(KEYWORDS).filter(id => KEYWORDS[id].test(t)); };
+// Deux news parlent du même sujet si elles partagent au moins 2 mots (hors noms d'équipes) et, quand les deux citent des équipes, les mêmes (celles de la plus courte liste toutes présentes dans l'autre).
+// Une news rejoint un groupe seulement si elle ressemble à la majorité de ses articles (pas d'enchaînement de proche en proche).
 function clusters(list) {
-  const T = list.map(toks), parent = list.map((_, i) => i), find = i => parent[i] === i ? i : (parent[i] = find(parent[i]));
-  for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) {
-    if (Math.abs(list[i].at - list[j].at) > 48 * 36e5) continue;
+  const T = list.map(toks), E = list.map(teamsOf);
+  const same = (i, j) => {
+    if (Math.abs(list[i].at - list[j].at) > 48 * 36e5) return false;
+    if (E[i].length && E[j].length && E[i].filter(x => E[j].includes(x)).length < Math.min(E[i].length, E[j].length)) return false;
     let c = 0; for (const w of T[i]) if (T[j].has(w)) c++;
-    if (c >= 2 && c / Math.min(T[i].size, T[j].size) >= 0.5) parent[find(i)] = find(j);
-  }
-  const m = new Map(); list.forEach((n, i) => { const r = find(i); (m.get(r) || m.set(r, []).get(r)).push(n); });
-  return [...m.values()].map(items => {
+    return c >= 2 && c / Math.max(1, Math.min(T[i].size, T[j].size)) >= 0.5;
+  };
+  const groups = [];
+  [...list.keys()].sort((a, b) => list[b].at - list[a].at).forEach(i => {
+    let best = null, bc = 0;
+    for (const g of groups) { const c = g.filter(j => same(i, j)).length; if (c * 2 >= g.length && c > bc) { best = g; bc = c; } }
+    best ? best.push(i) : groups.push([i]);
+  });
+  return groups.map(g => g.map(i => list[i])).map(items => {
     items.sort((a, b) => b.at - a.at);
     const sum = n => n.frSum || (n.lang === "fr" ? n.summary : "");
     const rep = items.find(n => n.lang === "fr" && sum(n)) || items.find(sum) || items[0];
@@ -256,7 +266,18 @@ function show(t) {
 }
 document.addEventListener("click", e => { const el = e.target.closest("[data-game]"); if (!el) return; location.hash = "match/" + el.dataset.game; });
 addEventListener("hashchange", route);
-function route() { const m = location.hash.match(/^#match\/(.+)$/); if (m) detail(decodeURIComponent(m[1])); else show(lastTab); }
+function route() { const m = location.hash.match(/^#match\/(.+)$/); if (m) return detail(decodeURIComponent(m[1]));
+  const n = location.hash.match(/^#news\/(.+)$/); if (n) return openNews(decodeURIComponent(n[1])); show(lastTab); }
+// Lien direct vers une news (#news/<adresse de l'article>), utilisé par le widget : ouvre sa carte dans l'Actu.
+function openNews(url) {
+  tf = null; lastTab = "actu"; document.querySelectorAll("#nav button").forEach(x => x.classList.toggle("on", x.dataset.t === "actu"));
+  const c = clusters(data.news).find(c => c.items.some(n => n.url === url));
+  if (c) { if (!c.items.some(n => filter === "all" || n.lang === filter)) filter = "all"; openIds.add(c.rep.url); }
+  show("actu"); teamFilter(); news();
+  history.replaceState(null, "", location.pathname);
+  const el = c && [...document.querySelectorAll(".news")].find(a => a.dataset.key === esc(c.rep.url));
+  if (el) requestAnimationFrame(() => el.scrollIntoView({ block: "start" }));
+}
 
 function teams() {
   const nm = names();
@@ -276,7 +297,7 @@ async function load() {
   catch { /* hors ligne : on garde ce qu'on a */ }
   $("refresh").classList.remove("busy");
   render();
-  if (location.hash.startsWith("#match/")) route();
+  if (/^#(match|news)\//.test(location.hash)) route();
 }
 
 const drawer = on => document.body.classList.toggle("menu", on);
