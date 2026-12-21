@@ -121,9 +121,11 @@ try {
 out.news.sort((a, b) => b.at - a.at);
 out.news = out.news.slice(0, 100);
 
-// Traduction en français des titres dans une autre langue (API gratuite MyMemory, ~5000 caractères/jour).
-// Les traductions déjà faites sont reprises de l'ancien fichier, pour ne traduire que les nouveaux titres.
-const prev = new Map((old.news || []).map(n => [n.url, n]));
+// Traduction en français des titres et résumés dans une autre langue (API gratuite MyMemory, quota par jour).
+// Les traductions sont gardées dans data/translations.json : si le quota est épuisé, les news déjà traduites le restent.
+const CACHE_FILE = "data/translations.json";
+const cache = existsSync(CACHE_FILE) ? JSON.parse(readFileSync(CACHE_FILE, "utf8")) : {};
+for (const n of old.news || []) if (n.fr || n.frSum) cache[n.url] = { fr: n.fr || cache[n.url]?.fr, frSum: n.frSum || cache[n.url]?.frSum, at: n.at };
 let budget = 3000; // caractères au plus par passage
 async function tr(text, lang) {
   if (!text || text.length > budget) return null;
@@ -131,21 +133,20 @@ async function tr(text, lang) {
   const j = await r.json();
   const t = j?.responseData?.translatedText;
   if (r.ok && j.responseStatus == 200 && t && !/MYMEMORY WARNING|QUERY LENGTH/i.test(t)) { budget -= text.length; await sleep(1000); return decode(t); }
-  throw new Error(j?.responseDetails || "HTTP " + r.status);
+  throw new Error(j?.responseDetails || t || "HTTP " + r.status);
 }
-// D'abord les titres, puis les résumés (les plus récents en premier).
+// D'abord on reprend toutes les traductions déjà faites, ensuite on traduit les nouveaux titres, puis les nouveaux résumés.
+const FIELDS = [["title", "fr"], ["summary", "frSum"]];
+for (const n of out.news) { const c = cache[n.url]; if (n.lang !== "fr" && c) for (const [, dst] of FIELDS) if (c[dst]) n[dst] = c[dst]; }
 try {
-  for (const field of [["title", "fr"], ["summary", "frSum"]]) {
-    const [src, dst] = field;
-    for (const n of out.news) {
-      if (n.lang === "fr" || !n[src]) continue;
-      const p = prev.get(n.url);
-      if (p && p[dst]) { n[dst] = p[dst]; continue; }
-      const t = await tr(n[src], n.lang);
-      if (t) n[dst] = t;
-    }
+  for (const [src, dst] of FIELDS) for (const n of out.news) {
+    if (n.lang === "fr" || !n[src] || n[dst]) continue;
+    const t = await tr(n[src], n.lang);
+    if (t) { n[dst] = t; (cache[n.url] ||= { at: n.at })[dst] = t; }
   }
-} catch (err) { out.errors.push("traduction: " + err.message); }
+} catch (err) { out.errors.push("traduction: " + err.message.slice(0, 120)); }
+// On garde les 400 traductions les plus récentes.
+writeFileSync(CACHE_FILE, JSON.stringify(Object.fromEntries(Object.entries(cache).sort((x, y) => (y[1].at || 0) - (x[1].at || 0)).slice(0, 400))));
 
 // En cas de panne d'une source, garder les anciennes données.
 if (!Object.keys(out.teams).length && old.teams) out.teams = old.teams;
