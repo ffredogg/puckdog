@@ -25,7 +25,8 @@ export class Hub extends DurableObject {
       if (url.pathname === "/key" && req.method === "GET") return json({ key: (await this.vapid()).pub });
       if (url.pathname === "/status" && req.method === "GET") {
         const subs = (await s.get("subs")) || {};
-        return json({ ok: true, subscribers: Object.keys(subs).length, lastTick: (await s.get("lastTick")) || null, lastError: (await s.get("lastError")) || null });
+        return json({ ok: true, subscribers: Object.keys(subs).length, lastTick: (await s.get("lastTick")) || null, lastError: (await s.get("lastError")) || null,
+          log: (await s.get("log")) || [], subs: Object.values(subs).map(x => ({ host: new URL(x.sub.endpoint).host, teams: x.teams, news: x.news, at: x.at })) });
       }
       if (req.method !== "POST") return json({ error: "not found" }, 404);
       const body = await req.json();
@@ -37,18 +38,22 @@ export class Hub extends DurableObject {
         const teams = body.teams === "all" ? "all" : (Array.isArray(body.teams) ? body.teams.map(String).slice(0, 20) : []);
         const news = ["team", "all"].includes(body.news) ? body.news : "off"; // alertes d'actu : aucune, mon équipe ou toutes
         subs[ep] = { sub: { endpoint: ep, keys: { p256dh: sub.keys.p256dh, auth: sub.keys.auth } }, teams, news, at: Date.now() };
-        await s.put("subs", subs);
+        await s.put("subs", subs); await this.log("abonnement " + new URL(ep).host);
         return json({ ok: true });
       }
       if (url.pathname === "/unsubscribe") { delete subs[ep]; await s.put("subs", subs); return json({ ok: true }); }
       if (url.pathname === "/test") {
         const one = subs[ep]; if (!one) return json({ error: "pas abonné" }, 404);
         const r = await this.push(one.sub, { title: "PuckDog", body: "Les alertes de but fonctionnent. 🏒", url: "./" });
+        await this.log("test : " + r.status + (r.ok ? "" : " " + (await r.clone().text()).slice(0, 80)));
         return json({ ok: r.ok, status: r.status });
       }
       return json({ error: "not found" }, 404);
     } catch (e) { return json({ error: String(e.message || e) }, 500); }
   }
+
+  // Journal des derniers événements (visible sur /status), pour comprendre une alerte manquée.
+  async log(msg) { const l = (await this.ctx.storage.get("log")) || []; l.unshift(new Date().toISOString().slice(0, 16) + " " + msg); await this.ctx.storage.put("log", l.slice(0, 40)); }
 
   // Clés VAPID : créées une seule fois, puis gardées ici.
   async vapid() {
@@ -85,7 +90,7 @@ export class Hub extends DurableObject {
         // Premier passage sur un match déjà commencé : on note les buts existants sans alerter.
         const silent = st.first && now - g.at > 5 * 6e4;
         st.first = false; st.keys.push(...fresh.map(key)); changed = true;
-        if (silent) continue;
+        if (silent) { if (fresh.length) await this.log(`${g.id} : ${fresh.length} but(s) déjà marqués, sans alerte`); continue; }
         for (const a of fresh) await this.notify(g, a);
       }
       if (changed) await s.put("seen", seen);
@@ -129,15 +134,17 @@ export class Hub extends DurableObject {
         [who + (assists.length ? ` (${assists.join(", ")})` : ""), [a.per, clock(a.time), sit].filter(Boolean).join(", ")].filter(Boolean).join(" · "),
       url: "./#match/" + g.id, tag: g.id + "-" + key(a),
     };
-    let dirty = false;
+    let dirty = false, sent = 0, failed = [];
     for (const [ep, one] of Object.entries(subs)) {
       if (one.teams !== "all" && !one.teams.includes(g.homeId) && !one.teams.includes(g.awayId)) continue;
       try {
         const r = await this.push(one.sub, msg);
+        if (r.ok) sent++; else failed.push(r.status + " " + (await r.text()).slice(0, 80));
         if (r.status === 404 || r.status === 410) { delete subs[ep]; dirty = true; } // iPhone désabonné
-      } catch { /* on réessaiera au prochain but */ }
+      } catch (e) { failed.push(String(e.message || e)); }
     }
     if (dirty) await this.ctx.storage.put("subs", subs);
+    await this.log(`${msg.title} ${msg.body.split("\n")[0]} : envoyé à ${sent}${failed.length ? ", échecs : " + failed.join(" | ") : ""}`);
   }
 }
 
